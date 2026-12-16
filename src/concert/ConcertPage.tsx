@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { listInstruments } from '../data/group';
 import { listParts, loadPartScore, type PartWithVersion } from '../data/parts';
-import { getSetlist, type SetlistWithSongs } from '../data/setlists';
+import { getSetlist, type SetlistItem, type SetlistWithSongs } from '../data/setlists';
 import type { Instrument } from '../data/types';
 import type { Score } from '../score/loadScore';
 import ScoreView, { type ScoreViewHandle, type ViewMode } from '../score/ScoreView';
@@ -13,6 +13,25 @@ import { pickPart, usePartPreference } from './usePartPreference';
 import { useWakeLock } from './useWakeLock';
 
 const MODE_KEY = 'excuse.concertMode';
+
+/** Select of every song in the setlist, grouped by block, to jump straight to one. */
+function SongPicker({ items, pos, onPick }: { items: SetlistItem[]; pos: number; onPick: (p: number) => void }) {
+  const groups: { title: string | null; songs: { index: number; title: string }[] }[] = [];
+  let n = 0;
+  for (const it of items) {
+    if (it.kind === 'block') groups.push({ title: it.title, songs: [] });
+    else {
+      if (groups.length === 0) groups.push({ title: null, songs: [] });
+      groups[groups.length - 1].songs.push({ index: n++, title: it.song.title });
+    }
+  }
+  const option = (s: { index: number; title: string }) => <option key={s.index} value={s.index}>{s.index + 1}. {s.title}</option>;
+  return (
+    <select className="song-picker" aria-label="Перейти к песне" value={pos} onChange={(e) => onPick(Number(e.target.value))}>
+      {groups.map((g, i) => (g.title === null ? g.songs.map(option) : <optgroup key={i} label={g.title}>{g.songs.map(option)}</optgroup>))}
+    </select>
+  );
+}
 
 export default function ConcertPage() {
   const { setlistId = '', position = '0' } = useParams();
@@ -80,6 +99,7 @@ export default function ConcertPage() {
       <header className="concert-head">
         <Link to={`/setlists/${setlistId}`} aria-label="К программе">✕</Link>
         <span>{pos + 1}/{total}</span>
+        <SongPicker items={data.items} pos={pos} onPick={go} />
         {block && <span className={`block-name${isBlockStart(data.items, pos) ? ' block-start' : ''}`}>{block}</span>}
         <strong className="grow">{song.title}</strong>
         {tuning && <span>{tuning}</span>}

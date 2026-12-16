@@ -94,3 +94,9 @@ test('setlist without blocks renders as before', async () => {
   expect(screen.queryByRole('button', { name: /Убрать блок/ })).toBeNull();
   expect(screen.getByText('2.')).toBeInTheDocument();
 });
+
+test('each song opens concert mode at its position', async () => {
+  renderWith(withBlocks());
+  const link = await screen.findByRole('link', { name: 'Концертный режим с Песня c' });
+  expect(link).toHaveAttribute('href', '/concert/x/2');
+});

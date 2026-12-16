@@ -96,3 +96,4 @@ ol.list { counter-reset: none; }
 .block-row { background: color-mix(in srgb, var(--accent) 10%, transparent); }
 .block-name { color: var(--muted); }
 .block-name.block-start { background: var(--accent); color: var(--accent-fg); padding: 0.1em 0.5em; border-radius: 6px; }
+.concert-head .song-picker { max-width: 9rem; padding: 0.2rem 0.4rem; font-size: 0.95rem; background: #1c1c1c; color: inherit; border: 1px solid #3a3a3a; border-radius: 6px; }

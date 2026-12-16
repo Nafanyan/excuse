@@ -42,7 +42,7 @@ function BlockRow({ id, title, total, onRename, onRemove }:
   );
 }
 
-function Row({ song, index, onRemove, marker }: { song: Song; index: number; onRemove: () => void; marker?: React.ReactNode }) {
+function Row({ song, index, setlistId, onRemove, marker }: { song: Song; index: number; setlistId: string; onRemove: () => void; marker?: React.ReactNode }) {
   const { attributes, listeners, setNodeRef, transform, transition } = useSortable({ id: song.id });
   return (
     <li ref={setNodeRef} style={{ transform: CSS.Transform.toString(transform), transition }} className="song-row sortable">
@@ -52,6 +52,7 @@ function Row({ song, index, onRemove, marker }: { song: Song; index: number; onR
         <Link to={`/songs/${song.id}`}>{song.title}</Link> {song.status !== 'repertoire' && <StatusBadge status={song.status} />} {marker}
       </span>
       <span className="muted">{song.duration_sec ? formatDuration(song.duration_sec) : '—'}</span>
+      <Link className="link" to={`/concert/${setlistId}/${index}`} aria-label={`Концертный режим с ${song.title}`}>▶</Link>
       <button className="link danger" onClick={onRemove} aria-label={`Убрать ${song.title}`}>✕</button>
     </li>
   );
@@ -111,7 +112,7 @@ export default function SetlistPage() {
                   onRename={(title) => save(items.map((x, j) => (j === i ? { kind: 'block', title } : x)))} />;
               }
               const s = it.song;
-              return <Row key={s.id} song={s} index={songIndexAt(items, i)} onRemove={without}
+              return <Row key={s.id} song={s} index={songIndexAt(items, i)} setlistId={id} onRemove={without}
                 marker={missingSongs.has(s.id) ? <span className="badge warn">не скачано</span> : undefined} />;
             })}
           </ol>

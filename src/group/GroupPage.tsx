@@ -107,7 +107,7 @@ export default function GroupPage() {
           {instruments.filter((i) => i.member_id === m.id).map((i) => (
             <div key={i.id} className="row between">
               <span>
-                {i.label} <small className="muted">{KIND_LABELS[i.kind]}{isTuned(i.kind) && `, ${i.string_count} стр.`}</small>
+                {i.label}{isTuned(i.kind) && <> <small className="muted">{i.string_count} стр.</small></>}
                 {isTuned(i.kind) && (
                   <div className="muted">
                     {i.low_tuning && i.high_tuning ? `от ${tuningName(i.low_tuning)} до ${tuningName(i.high_tuning)}` : 'пределы строя не заданы'}

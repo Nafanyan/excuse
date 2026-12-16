@@ -59,9 +59,10 @@ export async function markViewed(songId: string): Promise<void> {
 export const listTags = () => networkFirst('tags', fetchTags);
 
 async function fetchTags(): Promise<Tag[]> {
-  const { data, error } = await supabase.from('tags').select('id, name').order('name');
+  // Inner join: a tag no song carries is not offered in the filter.
+  const { data, error } = await supabase.from('tags').select('id, name, song_tags!inner(song_id)').order('name');
   if (error) throw error;
-  return data as Tag[];
+  return (data as (Tag & { song_tags: unknown })[]).map(({ id, name }) => ({ id, name }));
 }
 
 export async function setTags(songId: string, names: string[]): Promise<void> {

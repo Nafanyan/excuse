@@ -23,3 +23,22 @@ test('filters by status and marks unseen songs', async () => {
   expect(await screen.findByText('Новая песня')).toBeInTheDocument();
   expect(screen.getAllByLabelText('новое')).toHaveLength(1);
 });
+
+test('search filters by title or artist, ignoring case and ё', async () => {
+  listSongs.mockResolvedValue([
+    { ...song('1', 'Ёлки', false), artist: 'Кино' },
+    { ...song('2', 'Duality', false), artist: 'Slipknot' },
+  ]);
+  render(<MemoryRouter><SongListPage /></MemoryRouter>);
+  await screen.findByText('Ёлки');
+  const search = screen.getByLabelText('Поиск');
+  await userEvent.type(search, 'елк');
+  expect(screen.getByText('Ёлки')).toBeInTheDocument();
+  expect(screen.queryByText('Duality')).toBeNull();
+  await userEvent.clear(search);
+  await userEvent.type(search, 'SLIP');
+  expect(screen.getByText('Duality')).toBeInTheDocument();
+  expect(screen.queryByText('Ёлки')).toBeNull();
+  await userEvent.type(search, 'zzz');
+  expect(screen.getByText('Песен не найдено.')).toBeInTheDocument();
+});

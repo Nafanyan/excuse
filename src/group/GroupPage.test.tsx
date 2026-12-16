@@ -8,13 +8,14 @@ const data = vi.hoisted(() => ({
     { id: 'other', display_name: 'Петя', role: 'member', active: true, created_at: '' },
   ],
   renameMember: vi.fn(async () => {}),
+  instruments: [] as unknown[],
 }));
 
 vi.mock('../auth/AuthProvider', () => ({ useAuth: () => ({ profile: { id: 'me', role: 'member' } }) }));
 vi.mock('../data/group', async (orig) => ({
   ...(await orig<typeof import('../data/group')>()),
   listMembers: async () => data.members,
-  listInstruments: async () => [],
+  listInstruments: async () => data.instruments,
   renameMember: data.renameMember,
 }));
 
@@ -40,4 +41,17 @@ test('empty name is not saved', async () => {
 
   expect(data.renameMember).not.toHaveBeenCalled();
   expect(screen.getByRole('alert')).toHaveTextContent('Укажите имя');
+});
+
+test('instrument card shows no kind label', async () => {
+  data.instruments = [
+    { id: 'd', member_id: 'other', kind: 'drums', label: 'Барабаны', string_count: 0, low_tuning: null, high_tuning: null },
+    { id: 'g', member_id: 'other', kind: 'guitar', label: 'Ibanez', string_count: 6, low_tuning: null, high_tuning: null },
+  ];
+  render(<GroupPage />);
+  await screen.findByText('Петя');
+  expect(screen.getAllByText(/Барабаны/)).toHaveLength(1);
+  expect(screen.queryByText(/Гитара/)).toBeNull();
+  expect(screen.getByText('6 стр.')).toBeInTheDocument();
+  data.instruments = [];
 });

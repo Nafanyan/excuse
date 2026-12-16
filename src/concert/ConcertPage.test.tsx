@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { vi } from 'vitest';
@@ -68,4 +68,13 @@ test('a song inside a block shows the block name without the start mark', async 
   getSetlist.mockResolvedValue(withItems([{ kind: 'block', title: 'Блок 1' }, s('a', 'Первая'), s('b', 'Вторая')]));
   renderAt('/concert/s1/1');
   expect(await screen.findByText('Блок 1')).not.toHaveClass('block-start');
+});
+
+test('song picker jumps to any song, grouped by block', async () => {
+  getSetlist.mockResolvedValue(withItems([{ kind: 'block', title: 'Блок 1' }, s('a', 'Первая'), { kind: 'block', title: 'Блок 2' }, s('b', 'Вторая'), s('c', 'Третья')]));
+  renderAt('/concert/s1/0');
+  const picker = await screen.findByLabelText('Перейти к песне');
+  expect(within(picker).getByRole('group', { name: 'Блок 2' })).toBeInTheDocument();
+  await userEvent.selectOptions(picker, '3. Третья');
+  expect(screen.getByTestId('where')).toHaveTextContent('/concert/s1/2');
 });
