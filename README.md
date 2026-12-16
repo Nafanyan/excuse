@@ -21,9 +21,11 @@
    - Settings → Secrets and variables → Actions: добавьте `VITE_SUPABASE_URL` и `VITE_SUPABASE_ANON_KEY` (Project Settings → API в Supabase).
    - Settings → Pages → Source: *GitHub Actions*.
    - Каждый пуш в `main` собирает и публикует сайт. Раз в неделю workflow `keepalive` обращается к Supabase, чтобы бесплатный проект не засыпал.
-4. **Первый админ.** В Supabase → Authentication → Users → *Invite user* пригласите себя. После входа выполните в SQL Editor:
+4. **Первый админ.** Сначала выложите схему (`npx supabase db push`). Затем в Supabase → Authentication → Users → *Invite user* пригласите себя и выполните в SQL Editor:
    ```sql
-   update profiles set role = 'admin' where id = (select id from auth.users where email = 'ваша@почта');
+   insert into public.profiles (id, role, active)
+   select id, 'admin', true from auth.users where email = 'ваша@почта'
+   on conflict (id) do update set role = 'admin', active = true;
    ```
    Дальше участников добавляете на странице «Группа».
 
