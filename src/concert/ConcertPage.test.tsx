@@ -4,7 +4,9 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { vi } from 'vitest';
 import ConcertPage from './ConcertPage';
 
-const song = (id: string, title: string) => ({ id, title, artist: '', bpm: 120, shift: 0, lyrics: `Текст ${title}`, status: 'repertoire' });
+const { song } = vi.hoisted(() => ({
+  song: (id: string, title: string) => ({ id, title, artist: '', bpm: 120, shift: 0, lyrics: `Текст ${title}`, status: 'repertoire' }),
+}));
 vi.mock('../data/setlists', () => ({
   getSetlist: vi.fn().mockResolvedValue({ setlist: { id: 's1', name: 'Клуб' }, songs: [song('a', 'Первая'), song('b', 'Вторая')] }),
 }));
