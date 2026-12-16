@@ -51,3 +51,8 @@ export async function deleteInstrument(id: string): Promise<void> {
   const { error } = await supabase.from('instruments').delete().eq('id', id);
   if (error) throw error;
 }
+
+export async function renameMember(id: string, displayName: string): Promise<void> {
+  const { error } = await supabase.from('profiles').update({ display_name: displayName }).eq('id', id);
+  if (error) throw error;
+}

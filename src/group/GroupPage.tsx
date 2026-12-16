@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useAuth } from '../auth/AuthProvider';
-import { deleteInstrument, listInstruments, listMembers, saveInstrument, TUNED_KINDS, validateInstrument, type InstrumentInput } from '../data/group';
+import { deleteInstrument, listInstruments, listMembers, renameMember, saveInstrument, TUNED_KINDS, validateInstrument, type InstrumentInput } from '../data/group';
 import { KIND_LABELS, type Instrument, type InstrumentKind, type Profile } from '../data/types';
 import { tuningName, type TunedKind } from '../tuning/tunings';
 import MembersAdmin from './MembersAdmin';
@@ -52,11 +52,34 @@ function InstrumentForm({ initial, onSaved, onCancel }: { initial: InstrumentInp
   );
 }
 
+function NameEditor({ initial, onSave, onCancel }: { initial: string; onSave: (name: string) => Promise<void>; onCancel: () => void }) {
+  const [name, setName] = useState(initial);
+  const [error, setError] = useState<string | null>(null);
+
+  async function save() {
+    const trimmed = name.trim();
+    if (!trimmed) { setError('Укажите имя'); return; }
+    try { await onSave(trimmed); } catch (e) { setError((e as Error).message); }
+  }
+
+  return (
+    <div className="stack">
+      <label>Имя<input value={name} onChange={(e) => setName(e.target.value)} autoFocus /></label>
+      {error && <p role="alert" className="error">{error}</p>}
+      <div className="row">
+        <button onClick={save}>Сохранить имя</button>
+        <button className="secondary" onClick={onCancel}>Отмена</button>
+      </div>
+    </div>
+  );
+}
+
 export default function GroupPage() {
   const { profile } = useAuth();
   const [members, setMembers] = useState<Profile[]>([]);
   const [instruments, setInstruments] = useState<Instrument[]>([]);
   const [editing, setEditing] = useState<InstrumentInput | null>(null);
+  const [renaming, setRenaming] = useState(false);
 
   const load = () => Promise.all([listMembers(), listInstruments()]).then(([m, i]) => { setMembers(m); setInstruments(i); });
   useEffect(() => { load(); }, []);
@@ -69,7 +92,18 @@ export default function GroupPage() {
       <h1>Группа Excuse</h1>
       {members.map((m) => (
         <section key={m.id} className="card stack">
-          <h2>{m.display_name || 'Без имени'}</h2>
+          {renaming && m.id === profile?.id ? (
+            <NameEditor
+              initial={m.display_name}
+              onCancel={() => setRenaming(false)}
+              onSave={async (name) => { await renameMember(m.id, name); setRenaming(false); await load(); }}
+            />
+          ) : (
+            <div className="row between">
+              <h2>{m.display_name || 'Без имени'}</h2>
+              {m.id === profile?.id && <button className="link" onClick={() => setRenaming(true)}>Изменить имя</button>}
+            </div>
+          )}
           {instruments.filter((i) => i.member_id === m.id).map((i) => (
             <div key={i.id} className="row between">
               <span>
