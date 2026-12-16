@@ -51,3 +51,17 @@ test('a bad link is explained', async () => {
   await userEvent.type(screen.getByLabelText('Ссылка на Songsterr'), 'https://example.com/x');
   expect(await screen.findByText('Ссылка не похожа на песню с Songsterr')).toBeInTheDocument();
 });
+
+test('a failed part import can be retried without creating a second song', async () => {
+  createSong.mockClear(); importScoreFile.mockReset();
+  createSong.mockResolvedValue({ id: 'new-song' });
+  importScoreFile.mockImplementationOnce(async () => { throw new Error('Сеть пропала'); }).mockResolvedValueOnce([]);
+  renderPage();
+  await userEvent.click(screen.getByRole('tab', { name: 'Файл' }));
+  await userEvent.upload(screen.getByLabelText('Файл Guitar Pro или MusicXML'), new File([makeFixtureGp(BAND_TEX) as BlobPart], 'song.gp'));
+  await userEvent.click(await screen.findByRole('button', { name: 'Сохранить в библиотеку' }));
+  expect(await screen.findByText('Сеть пропала')).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: 'Сохранить в библиотеку' }));
+  await waitFor(() => expect(importScoreFile).toHaveBeenCalledTimes(2));
+  expect(createSong).toHaveBeenCalledTimes(1);
+});

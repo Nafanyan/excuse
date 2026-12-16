@@ -28,6 +28,7 @@ export default function SongPage() {
   const [members, setMembers] = useState<Profile[]>([]);
   const [pending, setPending] = useState<PendingImport | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
     const s = await getSong(id);
@@ -50,13 +51,22 @@ export default function SongPage() {
 
   async function save() {
     const { tagText, tags: _t, isNew: _n, ...rest } = draft;
-    await updateSong(id, {
-      title: rest.title, artist: rest.artist, status: rest.status, notes: rest.notes, lyrics: rest.lyrics,
-      bpm: rest.bpm || null, shift: rest.shift ?? 0, songsterr_url: rest.songsterr_url || null,
-    });
-    await setTags(id, (tagText ?? '').split(','));
-    setMessage('Сохранено');
-    await load();
+    setBusy(true);
+    setMessage(null);
+    try {
+      await updateSong(id, {
+        title: rest.title, artist: rest.artist, status: rest.status, notes: rest.notes, lyrics: rest.lyrics,
+        bpm: rest.bpm || null, shift: rest.shift ?? 0, songsterr_url: rest.songsterr_url || null,
+      });
+      await setTags(id, (tagText ?? '').split(','));
+      await markViewed(id);
+      setMessage('Сохранено');
+      await load();
+    } catch (e) {
+      setMessage(`Не удалось сохранить: ${(e as Error).message}`);
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function pickFile(file: File) {
@@ -71,7 +81,8 @@ export default function SongPage() {
   }
 
   async function confirmImport() {
-    if (!pending) return;
+    if (!pending || busy) return;
+    setBusy(true);
     try {
       await importScoreFile(id, pending.bytes, 'file', pending.mapping, pending.name);
       if (!song!.bpm && pending.summary.bpm) await updateSong(id, { bpm: pending.summary.bpm });
@@ -79,6 +90,8 @@ export default function SongPage() {
       await load();
     } catch (e) {
       setMessage((e as Error).message);
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -118,7 +131,7 @@ export default function SongPage() {
           <textarea className="mono" rows={12} value={draft.lyrics ?? ''} onChange={(e) => set({ lyrics: e.target.value })} />
         </label>
         <div className="row wrap">
-          <button onClick={save}>Сохранить</button>
+          <button onClick={save} disabled={busy}>Сохранить</button>
           <label className="link">
             Загрузить текст из .txt
             <input type="file" hidden accept=".txt,text/plain" onChange={async (e) => { const f = e.target.files?.[0]; if (f) set({ lyrics: await f.text() }); }} />
@@ -141,7 +154,7 @@ export default function SongPage() {
           <h3>{pending.name}</h3>
           <ImportReview tracks={pending.summary.tracks} instruments={instruments} mapping={pending.mapping} onChange={(mapping) => setPending({ ...pending, mapping })} />
           <div className="row">
-            <button onClick={confirmImport}>Добавить партии</button>
+            <button onClick={confirmImport} disabled={busy}>Добавить партии</button>
             <button className="secondary" onClick={() => setPending(null)}>Отмена</button>
           </div>
         </section>

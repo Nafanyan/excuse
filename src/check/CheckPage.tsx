@@ -29,6 +29,8 @@ export default function CheckPage() {
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  // Kept after a failed part import, so a retry imports into the same song instead of creating another.
+  const [savedSongId, setSavedSongId] = useState<string | null>(null);
 
   useEffect(() => { listInstruments().then(setInstruments).catch(() => setError('Не удалось загрузить инструменты группы')); }, []);
 
@@ -67,17 +69,23 @@ export default function CheckPage() {
 
   async function save() {
     setSaving(true);
+    setError(null);
     try {
-      const song = await createSong({
-        title: title.trim() || 'Без названия',
-        artist: artist.trim(),
-        status: 'proposed',
-        shift,
-        songsterr_url: ref?.url ?? null,
-        bpm: mode === 'file' ? loaded?.summary.bpm ?? null : null,
-      });
-      if (mode === 'file' && loaded) await importScoreFile(song.id, loaded.bytes, 'file', loaded.mapping, loaded.name);
-      navigate(`/songs/${song.id}`);
+      let songId = savedSongId;
+      if (!songId) {
+        const song = await createSong({
+          title: title.trim() || 'Без названия',
+          artist: artist.trim(),
+          status: 'proposed',
+          shift,
+          songsterr_url: ref?.url ?? null,
+          bpm: mode === 'file' ? loaded?.summary.bpm ?? null : null,
+        });
+        songId = song.id;
+        setSavedSongId(songId);
+      }
+      if (mode === 'file' && loaded) await importScoreFile(songId, loaded.bytes, 'file', loaded.mapping, loaded.name);
+      navigate(`/songs/${songId}`);
     } catch (e) {
       setError((e as Error).message);
       setSaving(false);
