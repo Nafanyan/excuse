@@ -13,15 +13,15 @@
 2. **База и функции** (с компьютера, где лежит этот репозиторий):
    ```bash
    npx supabase login
-   npx supabase link --project-ref <ref проекта>
-   npx supabase db push
-   npx supabase functions deploy invite-member
+   npx supabase link --project-ref <ref проекта: 20 букв из адреса https://<ref>.supabase.co>
+   npx supabase db push --remote
+   npx supabase functions deploy invite-member --remote
    ```
 3. **GitHub.** Создайте репозиторий `excuse`, запушьте код.
    - Settings → Secrets and variables → Actions: добавьте `VITE_SUPABASE_URL` и `VITE_SUPABASE_ANON_KEY` (Project Settings → API в Supabase).
    - Settings → Pages → Source: *GitHub Actions*.
    - Каждый пуш в `main` собирает и публикует сайт. Раз в неделю workflow `keepalive` обращается к Supabase, чтобы бесплатный проект не засыпал.
-4. **Первый админ.** Сначала выложите схему (`npx supabase db push`). Затем в Supabase → Authentication → Users → *Invite user* пригласите себя и выполните в SQL Editor:
+4. **Первый админ.** Сначала выложите схему (`npx supabase db push --remote`). Затем в Supabase → Authentication → Users → *Invite user* пригласите себя и выполните в SQL Editor:
    ```sql
    insert into public.profiles (id, role, active)
    select id, 'admin', true from auth.users where email = 'ваша@почта'
