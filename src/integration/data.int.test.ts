@@ -1,0 +1,32 @@
+import { createClient } from '@supabase/supabase-js';
+import { supabase } from '../data/supabase';
+import { createSong, listSongs, setTags, getSong, markViewed } from '../data/songs';
+import { importScoreFile, listParts, loadPartScore, uploadNewVersion, listVersions } from '../data/parts';
+import { makeFixtureGp, BAND_TEX } from '../score/fixtures';
+
+const URL = 'http://127.0.0.1:54321';
+const SERVICE = process.env.SB_SERVICE!;
+
+test.skipIf(!process.env.SB_SERVICE)('data layer against local supabase', async () => {
+  const admin = createClient(URL, SERVICE, { auth: { persistSession: false } });
+  const email = `smoke${Date.now()}@test.local`;
+  await admin.auth.admin.createUser({ email, password: 'password123', email_confirm: true });
+  const { error } = await supabase.auth.signInWithPassword({ email, password: 'password123' });
+  expect(error).toBeNull();
+  const song = await createSong({ title: 'Smoke' });
+  await setTags(song.id, ['Кавер', 'медляк', 'кавер']);
+  const parts = await importScoreFile(song.id, makeFixtureGp(BAND_TEX), 'file', [], 'x.gp');
+  expect(parts).toHaveLength(3);
+  const listed = await listParts(song.id);
+  expect(listed.map((p) => p.label)).toEqual(['Guitar 1', 'Guitar 2', 'Bass']);
+  const score = await loadPartScore(listed[0].file, 2);
+  expect(score.tracks[0].staves[0].stringTuning.tunings[0]).toBe(64);
+  let items = await listSongs({ status: 'proposed' });
+  expect(items.find((s) => s.id === song.id)?.isNew).toBe(true);
+  expect(items.find((s) => s.id === song.id)?.tags.map((t) => t.name).sort()).toEqual(['кавер', 'медляк']);
+  await markViewed(song.id);
+  expect((await getSong(song.id)).isNew).toBe(false);
+  await uploadNewVersion(listed[2], makeFixtureGp(BAND_TEX), 'y.gp');
+  expect(await listVersions(listed[2].id)).toHaveLength(2);
+  expect((await getSong(song.id)).isNew).toBe(true);
+});

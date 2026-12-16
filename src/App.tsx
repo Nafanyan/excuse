@@ -6,6 +6,8 @@ import RequireAuth from './auth/RequireAuth';
 import SetPasswordPage from './auth/SetPasswordPage';
 import Layout from './layout/Layout';
 import GroupPage from './group/GroupPage';
+import SongListPage from './songs/SongListPage';
+import SongPage from './songs/SongPage';
 
 function Placeholder({ title }: { title: string }) {
   return <h1>{title}</h1>;
@@ -33,8 +35,8 @@ export default function App() {
           <Route path="/login" element={<LoginPage />} />
           <Route path="/set-password" element={<RequireAuth><SetPasswordPage /></RequireAuth>} />
           <Route element={<RequireAuth><Layout /></RequireAuth>}>
-            <Route path="/songs" element={<Placeholder title="Песни" />} />
-            <Route path="/songs/:id" element={<Placeholder title="Песня" />} />
+            <Route path="/songs" element={<SongListPage />} />
+            <Route path="/songs/:id" element={<SongPage />} />
             <Route path="/check" element={<Placeholder title="Проверить песню" />} />
             <Route path="/setlists" element={<Placeholder title="Программы" />} />
             <Route path="/setlists/:id" element={<Placeholder title="Программа" />} />
