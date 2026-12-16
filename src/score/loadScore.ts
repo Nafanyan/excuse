@@ -25,11 +25,14 @@ export class ScoreParseError extends Error {
 const settings = () => new alphaTab.Settings();
 
 export function parseScore(bytes: Uint8Array): Score {
+  let score: Score;
   try {
-    return alphaTab.importer.ScoreLoader.loadScoreFromBytes(bytes, settings());
+    score = alphaTab.importer.ScoreLoader.loadScoreFromBytes(bytes, settings());
   } catch (e) {
     throw new ScoreParseError(e);
   }
+  if (score.tracks.length === 0) throw new ScoreParseError('no tracks');
+  return score;
 }
 
 export function exportGp7(score: Score): Uint8Array {

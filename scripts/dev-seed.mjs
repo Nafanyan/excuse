@@ -16,7 +16,7 @@ if (!user) {
   if (error) throw error;
   user = data.user;
 }
-await admin.from('profiles').update({ role: 'admin', display_name: 'Админ' }).eq('id', user.id);
+await admin.from('profiles').update({ role: 'admin', display_name: 'Админ', active: true }).eq('id', user.id);
 const { data: existing } = await admin.from('instruments').select('id').eq('member_id', user.id);
 if (!existing?.length) {
   await admin.from('instruments').insert([

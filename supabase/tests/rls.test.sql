@@ -1,13 +1,14 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(8);
+select plan(13);
 
 -- Users: one admin, two members
-insert into auth.users (id, email, instance_id, aud, role)
+insert into auth.users (id, email, instance_id, aud, role, invited_at)
 values
-  ('00000000-0000-0000-0000-00000000000a', 'admin@test', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated'),
-  ('00000000-0000-0000-0000-00000000000b', 'b@test', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated'),
-  ('00000000-0000-0000-0000-00000000000c', 'c@test', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated');
+  ('00000000-0000-0000-0000-00000000000a', 'admin@test', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', now()),
+  ('00000000-0000-0000-0000-00000000000b', 'b@test', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', now()),
+  ('00000000-0000-0000-0000-00000000000c', 'c@test', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', now()),
+  ('00000000-0000-0000-0000-00000000000d', 'stranger@test', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', null);
 update public.profiles set role = 'admin' where id = '00000000-0000-0000-0000-00000000000a';
 
 insert into public.songs (id, title, created_by) values ('10000000-0000-0000-0000-000000000001', 'Seed', '00000000-0000-0000-0000-00000000000a');
@@ -37,6 +38,24 @@ set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-00000000000a","r
 update public.profiles set role = 'admin' where id = '00000000-0000-0000-0000-00000000000c';
 reset role;
 select is((select role from public.profiles where id = '00000000-0000-0000-0000-00000000000c'), 'admin', 'admin can change roles');
+
+-- self-signed-up stranger (no invite) sees nothing
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-00000000000d","role":"authenticated"}';
+select is((select count(*) from public.songs), 0::bigint, 'uninvited user cannot read songs');
+select throws_ok($$ insert into public.songs (title) values ('spam') $$, '42501', null, 'uninvited user cannot add songs');
+select is((select count(*) from storage.objects where bucket_id = 'parts'), 0::bigint, 'uninvited user cannot read part files');
+reset role;
+
+-- import_parts is all-or-nothing and sets the current version
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-00000000000b","role":"authenticated"}';
+select is(
+  (select count(*) from public.import_parts('10000000-0000-0000-0000-000000000001', 'seed/a.gp', 'file',
+    '[{"label":"G","instrument_id":null,"track_index":0,"tuning":[64,59,55,50,45,40]},{"label":"B","instrument_id":null,"track_index":1,"tuning":null}]'::jsonb)),
+  2::bigint, 'import_parts creates one part per track');
+select is((select count(*) from public.parts where song_id = '10000000-0000-0000-0000-000000000001' and current_version_id is null), 0::bigint, 'every imported part has a current version');
+reset role;
 
 select * from finish();
 rollback;

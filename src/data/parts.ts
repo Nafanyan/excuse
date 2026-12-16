@@ -8,41 +8,40 @@ export interface PartWithVersion extends Part { version: PartVersion; file: Part
 
 const ext = (name: string) => (name.match(/\.[a-z0-9]+$/i)?.[0] ?? '.gp').toLowerCase();
 
-async function storeFile(songId: string, bytes: Uint8Array, source: PartSource, fileName: string): Promise<PartFile> {
+async function storeFile(songId: string, bytes: Uint8Array, fileName: string): Promise<string> {
   const path = `${songId}/${crypto.randomUUID()}${ext(fileName)}`;
   const up = await supabase.storage.from('parts').upload(path, bytes, { contentType: 'application/octet-stream' });
   if (up.error) throw up.error;
-  const { data, error } = await supabase.from('part_files').insert({ song_id: songId, storage_path: path, source }).select().single();
-  if (error) throw error;
-  return data as PartFile;
+  return path;
 }
 
-async function addVersion(partId: string, fileId: string, trackIndex: number, tuning: number[] | null): Promise<PartVersion> {
-  const { data, error } = await supabase.from('part_versions')
-    .insert({ part_id: partId, file_id: fileId, track_index: trackIndex, tuning }).select().single();
-  if (error) throw error;
-  await supabase.from('parts').update({ current_version_id: data.id }).eq('id', partId);
-  return data as PartVersion;
+/** Runs the DB step; if it fails, the just-uploaded file is removed so nothing half-done remains. */
+async function withUploadedFile<T>(path: string, write: () => PromiseLike<{ data: T | null; error: { message: string } | null }>): Promise<T> {
+  const { data, error } = await write();
+  if (error || data === null) {
+    await supabase.storage.from('parts').remove([path]);
+    throw new Error(error?.message ?? 'Не удалось сохранить партии');
+  }
+  return data;
 }
 
 /**
- * Stores a score file and creates one part per track. The file is parsed first:
- * if it is not a score, nothing is uploaded or written.
+ * Stores a score file and creates one part per track in a single transaction.
+ * The file is parsed first: if it is not a score, nothing is uploaded or written.
  */
 export async function importScoreFile(
   songId: string, bytes: Uint8Array, source: PartSource, mapping: TrackMapping[], fileName = 'score.gp',
 ): Promise<Part[]> {
   const summary = summarize(parseScore(bytes));
-  const file = await storeFile(songId, bytes, source, fileName);
-  const parts: Part[] = [];
-  for (const t of summary.tracks) {
-    const instrumentId = mapping.find((m) => m.trackIndex === t.index)?.instrumentId ?? null;
-    const { data, error } = await supabase.from('parts').insert({ song_id: songId, label: t.name || `Дорожка ${t.index + 1}`, instrument_id: instrumentId }).select().single();
-    if (error) throw error;
-    await addVersion(data.id, file.id, t.index, t.tuning);
-    parts.push(data as Part);
-  }
-  return parts;
+  const path = await storeFile(songId, bytes, fileName);
+  const tracks = summary.tracks.map((t) => ({
+    label: t.name || `Дорожка ${t.index + 1}`,
+    instrument_id: mapping.find((m) => m.trackIndex === t.index)?.instrumentId ?? null,
+    track_index: t.index,
+    tuning: t.tuning,
+  }));
+  return withUploadedFile<Part[]>(path, () =>
+    supabase.rpc('import_parts', { p_song_id: songId, p_storage_path: path, p_source: source, p_tracks: tracks }));
 }
 
 export const listParts = (songId: string) => networkFirst(`parts:${songId}`, () => fetchParts(songId));
@@ -73,8 +72,10 @@ export function pickTrackForPart(trackNames: string[], partLabel: string, oldInd
 export async function uploadNewVersion(part: PartWithVersion, bytes: Uint8Array, fileName: string): Promise<PartVersion> {
   const summary = summarize(parseScore(bytes));
   const idx = pickTrackForPart(summary.tracks.map((t) => t.name), part.label, part.version.track_index);
-  const file = await storeFile(part.song_id, bytes, 'file', fileName);
-  return addVersion(part.id, file.id, idx, summary.tracks[idx].tuning);
+  const path = await storeFile(part.song_id, bytes, fileName);
+  return withUploadedFile<PartVersion>(path, () => supabase.rpc('add_part_version', {
+    p_part_id: part.id, p_storage_path: path, p_source: 'file', p_track_index: idx, p_tuning: summary.tracks[idx].tuning,
+  }));
 }
 
 export async function listVersions(partId: string): Promise<(PartVersion & { file: PartFile })[]> {

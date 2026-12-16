@@ -53,7 +53,7 @@ export async function updateSong(id: string, patch: Partial<Song>): Promise<void
 }
 
 export async function markViewed(songId: string): Promise<void> {
-  await supabase.from('song_views').upsert({ song_id: songId, viewed_at: new Date().toISOString() });
+  await supabase.rpc('mark_viewed', { p_song_id: songId });
 }
 
 export const listTags = () => networkFirst('tags', fetchTags);
@@ -66,15 +66,6 @@ async function fetchTags(): Promise<Tag[]> {
 
 export async function setTags(songId: string, names: string[]): Promise<void> {
   const clean = [...new Set(names.map((n) => n.trim().toLowerCase()).filter(Boolean))];
-  let tags: Tag[] = [];
-  if (clean.length) {
-    const { data, error } = await supabase.from('tags').upsert(clean.map((name) => ({ name })), { onConflict: 'name' }).select('id, name');
-    if (error) throw error;
-    tags = data as Tag[];
-  }
-  await supabase.from('song_tags').delete().eq('song_id', songId);
-  if (tags.length) {
-    const { error } = await supabase.from('song_tags').insert(tags.map((t) => ({ song_id: songId, tag_id: t.id })));
-    if (error) throw error;
-  }
+  const { error } = await supabase.rpc('set_song_tags', { p_song_id: songId, p_names: clean });
+  if (error) throw new Error(error.message);
 }

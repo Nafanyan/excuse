@@ -1,3 +1,5 @@
+import * as alphaTab from '@coderline/alphatab';
+import { vi } from 'vitest';
 import { BAND_TEX, makeFixtureGp } from './fixtures';
 import { applyShift, exportGp7, parseScore, ScoreParseError, summarize } from './loadScore';
 
@@ -37,4 +39,10 @@ test('drum tracks have no tuning and kind drums', () => {
 :4 (KickHit) (SnareHit) |`;
   const s = summarize(parseScore(makeFixtureGp(tex)));
   expect(s.tracks[0]).toMatchObject({ kind: 'drums', tuning: null });
+});
+
+test('a file without tracks is rejected', () => {
+  const spy = vi.spyOn(alphaTab.importer.ScoreLoader, 'loadScoreFromBytes').mockReturnValue(new alphaTab.model.Score());
+  expect(() => parseScore(new Uint8Array([1]))).toThrow(ScoreParseError);
+  spy.mockRestore();
 });

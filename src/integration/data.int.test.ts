@@ -10,7 +10,8 @@ const SERVICE = process.env.SB_SERVICE!;
 test.skipIf(!process.env.SB_SERVICE)('data layer against local supabase', async () => {
   const admin = createClient(URL, SERVICE, { auth: { persistSession: false } });
   const email = `smoke${Date.now()}@test.local`;
-  await admin.auth.admin.createUser({ email, password: 'password123', email_confirm: true });
+  const { data: created } = await admin.auth.admin.createUser({ email, password: 'password123', email_confirm: true });
+  await admin.from('profiles').update({ active: true }).eq('id', created.user!.id);
   const { error } = await supabase.auth.signInWithPassword({ email, password: 'password123' });
   expect(error).toBeNull();
   const song = await createSong({ title: 'Smoke' });
