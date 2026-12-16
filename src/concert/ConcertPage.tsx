@@ -7,6 +7,7 @@ import type { Instrument } from '../data/types';
 import type { Score } from '../score/loadScore';
 import ScoreView, { type ScoreViewHandle, type ViewMode } from '../score/ScoreView';
 import { shiftTuning, tuningName } from '../tuning/tunings';
+import { blockTitleForSong, isBlockStart } from '../setlists/blocks';
 import LyricsScroller from './LyricsScroller';
 import { pickPart, usePartPreference } from './usePartPreference';
 import { useWakeLock } from './useWakeLock';
@@ -71,6 +72,7 @@ export default function ConcertPage() {
   if (!data) return <div className="concert"><p>Загрузка…</p></div>;
   if (!song) return <div className="concert"><p>В программе нет песни №{pos + 1}.</p><Link to={`/setlists/${setlistId}`}>К программе</Link></div>;
 
+  const block = blockTitleForSong(data.items, pos);
   const tuning = part?.version.tuning ? tuningName(shiftTuning(part.version.tuning, song.shift)) : null;
 
   return (
@@ -78,6 +80,7 @@ export default function ConcertPage() {
       <header className="concert-head">
         <Link to={`/setlists/${setlistId}`} aria-label="К программе">✕</Link>
         <span>{pos + 1}/{total}</span>
+        {block && <span className={`block-name${isBlockStart(data.items, pos) ? ' block-start' : ''}`}>{block}</span>}
         <strong className="grow">{song.title}</strong>
         {tuning && <span>{tuning}</span>}
         {song.bpm && <span>{song.bpm} bpm</span>}

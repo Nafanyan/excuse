@@ -7,9 +7,11 @@ import ConcertPage from './ConcertPage';
 const { song } = vi.hoisted(() => ({
   song: (id: string, title: string) => ({ id, title, artist: '', bpm: 120, shift: 0, lyrics: `Текст ${title}`, status: 'repertoire' }),
 }));
-vi.mock('../data/setlists', () => ({
-  getSetlist: vi.fn().mockResolvedValue({ setlist: { id: 's1', name: 'Клуб' }, songs: [song('a', 'Первая'), song('b', 'Вторая')] }),
-}));
+const getSetlist = vi.hoisted(() => vi.fn());
+vi.mock('../data/setlists', () => ({ getSetlist }));
+const withItems = (items: ({ kind: 'song'; song: ReturnType<typeof song> } | { kind: 'block'; title: string })[]) =>
+  ({ setlist: { id: 's1', name: 'Клуб' }, items, songs: items.flatMap((i) => (i.kind === 'song' ? [i.song] : [])) });
+const s = (id: string, title: string) => ({ kind: 'song' as const, song: song(id, title) });
 vi.mock('../data/group', () => ({ listInstruments: vi.fn().mockResolvedValue([{ id: 'bass1', label: 'Бас', kind: 'bass' }]) }));
 const listParts = vi.hoisted(() => vi.fn());
 vi.mock('../data/parts', () => ({
@@ -18,6 +20,7 @@ vi.mock('../data/parts', () => ({
 }));
 vi.mock('../score/ScoreView', () => ({ default: () => <div>score</div> }));
 
+beforeEach(() => { getSetlist.mockResolvedValue(withItems([s('a', 'Первая'), s('b', 'Вторая')])); });
 beforeEach(() => { listParts.mockResolvedValue([{ id: 'p1', label: 'Bass', instrument_id: 'bass1', version: { track_index: 0, tuning: [41, 36, 31, 26] }, file: { id: 'f1' } }]); });
 
 function Where() { return <span data-testid="where">{useLocation().pathname}</span>; }
@@ -51,4 +54,18 @@ test('parts that could not be loaded are announced above the lyrics', async () =
   renderAt('/concert/s1/0');
   expect(await screen.findByText('Партии не скачаны')).toBeInTheDocument();
   expect(screen.getByText('Текст Первая')).toBeInTheDocument();
+});
+
+test('header shows the block of the song and marks its first song', async () => {
+  getSetlist.mockResolvedValue(withItems([{ kind: 'block', title: 'Блок 1' }, s('a', 'Первая'), s('b', 'Вторая'), { kind: 'block', title: 'Блок 2' }, s('c', 'Третья')]));
+  renderAt('/concert/s1/2');
+  expect(await screen.findByText('3/3')).toBeInTheDocument();
+  const b2 = screen.getByText('Блок 2');
+  expect(b2).toHaveClass('block-start');
+});
+
+test('a song inside a block shows the block name without the start mark', async () => {
+  getSetlist.mockResolvedValue(withItems([{ kind: 'block', title: 'Блок 1' }, s('a', 'Первая'), s('b', 'Вторая')]));
+  renderAt('/concert/s1/1');
+  expect(await screen.findByText('Блок 1')).not.toHaveClass('block-start');
 });

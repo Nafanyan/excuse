@@ -94,3 +94,5 @@ ol.list { counter-reset: none; }
 .at-cursor-beat { background: rgba(224, 80, 42, 0.8); width: 3px; }
 .at-highlight * { fill: #ff8a65; stroke: #ff8a65; }
 .block-row { background: color-mix(in srgb, var(--accent) 10%, transparent); }
+.block-name { color: var(--muted); }
+.block-name.block-start { background: var(--accent); color: var(--accent-fg); padding: 0.1em 0.5em; border-radius: 6px; }
