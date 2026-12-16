@@ -11,10 +11,7 @@ import SongPage from './songs/SongPage';
 import CheckPage from './check/CheckPage';
 import SetlistsPage from './setlists/SetlistsPage';
 import SetlistPage from './setlists/SetlistPage';
-
-function Placeholder({ title }: { title: string }) {
-  return <h1>{title}</h1>;
-}
+import ConcertPage from './concert/ConcertPage';
 
 /** Invite links come back as ?invite=1; send the new member to choose a password. */
 function InviteRedirect() {
@@ -45,7 +42,7 @@ export default function App() {
             <Route path="/setlists/:id" element={<SetlistPage />} />
             <Route path="/group" element={<GroupPage />} />
           </Route>
-          <Route path="/concert/:setlistId/:position" element={<RequireAuth><Placeholder title="Концерт" /></RequireAuth>} />
+          <Route path="/concert/:setlistId/:position" element={<RequireAuth><ConcertPage /></RequireAuth>} />
           <Route path="*" element={<Navigate to="/songs" replace />} />
         </Routes>
       </HashRouter>

@@ -1,0 +1,6 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    { "name": "excuse-preview", "runtimeExecutable": "sh", "runtimeArgs": ["-c", "npm run build && npx vite preview --port 4173 --strictPort"], "port": 4173 }
+  ]
+}

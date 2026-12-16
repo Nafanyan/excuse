@@ -6,3 +6,4 @@ dist
 supabase/.temp
 public/font/
 public/soundfont/
+.env.local
