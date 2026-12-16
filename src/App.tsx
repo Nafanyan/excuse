@@ -1,23 +1,49 @@
-import { HashRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { useEffect } from 'react';
+import { HashRouter, Navigate, Route, Routes, useNavigate } from 'react-router-dom';
+import { AuthProvider, useAuth } from './auth/AuthProvider';
+import LoginPage from './auth/LoginPage';
+import RequireAuth from './auth/RequireAuth';
+import SetPasswordPage from './auth/SetPasswordPage';
+import Layout from './layout/Layout';
+import GroupPage from './group/GroupPage';
 
 function Placeholder({ title }: { title: string }) {
   return <h1>{title}</h1>;
 }
 
+/** Invite links come back as ?invite=1; send the new member to choose a password. */
+function InviteRedirect() {
+  const { user } = useAuth();
+  const navigate = useNavigate();
+  useEffect(() => {
+    if (user && new URLSearchParams(window.location.search).get('invite') === '1') {
+      window.history.replaceState(null, '', window.location.pathname + window.location.hash);
+      navigate('/set-password');
+    }
+  }, [user, navigate]);
+  return null;
+}
+
 export default function App() {
   return (
-    <HashRouter>
-      <Routes>
-        <Route path="/login" element={<Placeholder title="Вход" />} />
-        <Route path="/songs" element={<Placeholder title="Песни" />} />
-        <Route path="/songs/:id" element={<Placeholder title="Песня" />} />
-        <Route path="/check" element={<Placeholder title="Проверить песню" />} />
-        <Route path="/setlists" element={<Placeholder title="Программы" />} />
-        <Route path="/setlists/:id" element={<Placeholder title="Программа" />} />
-        <Route path="/concert/:setlistId/:position" element={<Placeholder title="Концерт" />} />
-        <Route path="/group" element={<Placeholder title="Группа" />} />
-        <Route path="*" element={<Navigate to="/songs" replace />} />
-      </Routes>
-    </HashRouter>
+    <AuthProvider>
+      <HashRouter>
+        <InviteRedirect />
+        <Routes>
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/set-password" element={<RequireAuth><SetPasswordPage /></RequireAuth>} />
+          <Route element={<RequireAuth><Layout /></RequireAuth>}>
+            <Route path="/songs" element={<Placeholder title="Песни" />} />
+            <Route path="/songs/:id" element={<Placeholder title="Песня" />} />
+            <Route path="/check" element={<Placeholder title="Проверить песню" />} />
+            <Route path="/setlists" element={<Placeholder title="Программы" />} />
+            <Route path="/setlists/:id" element={<Placeholder title="Программа" />} />
+            <Route path="/group" element={<GroupPage />} />
+          </Route>
+          <Route path="/concert/:setlistId/:position" element={<RequireAuth><Placeholder title="Концерт" /></RequireAuth>} />
+          <Route path="*" element={<Navigate to="/songs" replace />} />
+        </Routes>
+      </HashRouter>
+    </AuthProvider>
   );
 }
