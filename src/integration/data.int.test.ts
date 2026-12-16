@@ -42,3 +42,11 @@ test.skipIf(!process.env.SB_SERVICE)('setlist reorder keeps positions unique', a
   await setSetlistSongs(set.id, [b.id, a.id]);
   expect((await getSetlist(set.id)).songs.map((s) => s.title)).toEqual(['B', 'A']);
 });
+
+import { listInstruments } from '../data/group';
+
+test.skipIf(!process.env.SB_SERVICE)('instruments load with the member join', async () => {
+  const list = await listInstruments();
+  expect(Array.isArray(list)).toBe(true);
+  expect(list.every((i) => !('member' in i))).toBe(true);
+});

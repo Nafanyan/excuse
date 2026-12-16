@@ -46,3 +46,19 @@ test('a file without tracks is rejected', () => {
   expect(() => parseScore(new Uint8Array([1]))).toThrow(ScoreParseError);
   spy.mockRestore();
 });
+
+test('GP3-5 style piano and strings tracks with string tunings are not guitars', () => {
+  // GP3–5 files give every non-drum track a string tuning; the MIDI program decides the kind.
+  const tex = `\\track "Piano" \\staff {tabs} \\tuning (E4 B3 G3 D3 A2 E2) \\instrument 0
+:4 0.1 |
+\\track "Strings" \\staff {tabs} \\tuning (E4 B3 G3 D3 A2 E2) \\instrument 48
+:4 0.1 |
+\\track "Lead" \\staff {tabs} \\tuning (E4 B3 G3 D3 A2 E2) \\instrument 29
+:4 0.1 |`;
+  const s = summarize(parseScore(makeFixtureGp(tex)));
+  expect(s.tracks.map((t) => [t.kind, t.tuning])).toEqual([
+    ['keys', null],
+    ['other', null],
+    ['guitar', [64, 59, 55, 50, 45, 40]],
+  ]);
+});

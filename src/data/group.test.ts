@@ -1,4 +1,11 @@
-import { toCheckInstrument, validateInstrument } from './group';
+import { vi } from 'vitest';
+
+const rows = vi.hoisted(() => ({ data: [] as unknown[] }));
+vi.mock('./supabase', () => ({
+  supabase: { from: () => ({ select: () => ({ order: async () => ({ data: rows.data, error: null }) }) }) },
+}));
+
+import { listInstruments, toCheckInstrument, validateInstrument } from './group';
 import type { Instrument } from './types';
 
 const base: Instrument = {
@@ -23,4 +30,14 @@ test('low limit above high limit is rejected', () => {
 
 test('valid instrument passes validation', () => {
   expect(validateInstrument(base)).toBeNull();
+});
+
+test('instruments of removed members are left out', async () => {
+  rows.data = [
+    { ...base, id: 'kept', member: { active: true } },
+    { ...base, id: 'gone', member: { active: false } },
+  ];
+  const list = await listInstruments();
+  expect(list.map((i) => i.id)).toEqual(['kept']);
+  expect(list[0]).not.toHaveProperty('member');
 });

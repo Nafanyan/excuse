@@ -85,7 +85,7 @@ export default function ConcertPage() {
 
       <nav className="concert-tabs">
         {parts?.map((p) => (
-          <button key={p.id} className={part?.id === p.id ? 'active' : ''} onClick={() => setPreferred({ instrumentId: p.instrument_id ?? undefined })}>
+          <button key={p.id} className={part?.id === p.id ? 'active' : ''} onClick={() => setPreferred({ instrumentId: p.instrument_id ?? undefined, label: p.label })}>
             {labelOf(p)}
           </button>
         ))}

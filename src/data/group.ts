@@ -22,10 +22,13 @@ export function validateInstrument(i: InstrumentInput): string | null {
 
 export const listInstruments = () => networkFirst('instruments', fetchInstruments);
 
+/** Instruments of current members only: removed members' instruments stay in the DB but are not checked. */
 async function fetchInstruments(): Promise<Instrument[]> {
-  const { data, error } = await supabase.from('instruments').select('*').order('created_at');
+  const { data, error } = await supabase.from('instruments').select('*, member:profiles!inner(active)').order('created_at');
   if (error) throw error;
-  return data as Instrument[];
+  return (data as (Instrument & { member: { active: boolean } | null })[])
+    .filter((i) => i.member?.active)
+    .map(({ member: _member, ...i }) => i);
 }
 
 export const listMembers = () => networkFirst('members', fetchMembers);

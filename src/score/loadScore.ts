@@ -1,6 +1,6 @@
 import * as alphaTab from '@coderline/alphatab';
 import type { InstrumentKind } from '../data/types';
-import { lowest, type Tuning } from '../tuning/tunings';
+import type { Tuning } from '../tuning/tunings';
 
 export type Score = alphaTab.model.Score;
 
@@ -40,16 +40,21 @@ export function exportGp7(score: Score): Uint8Array {
 }
 
 const VOCAL_NAME = /vocal|voice|вокал|голос/i;
+const GUITAR_NAME = /guitar|гитар/i;
+const BASS_NAME = /bass|бас/i;
 
-function trackKind(track: alphaTab.model.Track, tuning: Tuning | null): InstrumentKind {
+/**
+ * The MIDI program decides the kind: GP3–5 files give every non-drum track a string tuning,
+ * so a tuning alone does not mean a guitar.
+ */
+function trackKind(track: alphaTab.model.Track): InstrumentKind {
   if (track.isPercussion) return 'drums';
   const program = track.playbackInfo.program;
-  if (tuning) {
-    if (program >= 32 && program <= 39) return 'bass';
-    if (program >= 24 && program <= 31) return 'guitar';
-    return tuning.length <= 5 && lowest(tuning) < 40 ? 'bass' : 'guitar';
-  }
+  if (program >= 24 && program <= 31) return 'guitar';
+  if (program >= 32 && program <= 39) return 'bass';
   if (VOCAL_NAME.test(track.name) || (program >= 52 && program <= 54)) return 'vocals';
+  if (BASS_NAME.test(track.name)) return 'bass';
+  if (GUITAR_NAME.test(track.name)) return 'guitar';
   if (program <= 23) return 'keys';
   return 'other';
 }
@@ -60,9 +65,11 @@ export function summarize(score: Score): ScoreSummary {
     artist: score.artist,
     bpm: score.tempo > 0 ? score.tempo : null,
     tracks: score.tracks.map((t) => {
+      const kind = trackKind(t);
       const tunings = t.staves[0]?.stringTuning.tunings ?? [];
-      const tuning = !t.isPercussion && tunings.length > 0 ? [...tunings] : null;
-      return { index: t.index, name: t.name, kind: trackKind(t, tuning), tuning, stringCount: tuning?.length ?? 0 };
+      // Only guitars and basses have a tuning that matters for the check.
+      const tuning = (kind === 'guitar' || kind === 'bass') && tunings.length > 0 ? [...tunings] : null;
+      return { index: t.index, name: t.name, kind, tuning, stringCount: tuning?.length ?? 0 };
     }),
   };
 }
