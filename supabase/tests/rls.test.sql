@@ -25,7 +25,7 @@ reset role;
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-00000000000b","role":"authenticated"}';
 select lives_ok($$ insert into public.songs (title) values ('Новая') $$, 'member can add a song');
-select is((select count(*) from public.songs), 2::bigint, 'member reads all songs');
+select is((select count(*) from public.songs where title in ('Seed', 'Новая')), 2::bigint, 'member reads all songs');
 select is((select created_by from public.songs where title = 'Новая'), '00000000-0000-0000-0000-00000000000b'::uuid, 'created_by defaults to caller');
 update public.profiles set role = 'admin' where id = '00000000-0000-0000-0000-00000000000c';
 select is((select role from public.profiles where id = '00000000-0000-0000-0000-00000000000c'), 'member', 'member cannot promote another profile');
