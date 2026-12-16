@@ -9,6 +9,8 @@ import GroupPage from './group/GroupPage';
 import SongListPage from './songs/SongListPage';
 import SongPage from './songs/SongPage';
 import CheckPage from './check/CheckPage';
+import SetlistsPage from './setlists/SetlistsPage';
+import SetlistPage from './setlists/SetlistPage';
 
 function Placeholder({ title }: { title: string }) {
   return <h1>{title}</h1>;
@@ -39,8 +41,8 @@ export default function App() {
             <Route path="/songs" element={<SongListPage />} />
             <Route path="/songs/:id" element={<SongPage />} />
             <Route path="/check" element={<CheckPage />} />
-            <Route path="/setlists" element={<Placeholder title="Программы" />} />
-            <Route path="/setlists/:id" element={<Placeholder title="Программа" />} />
+            <Route path="/setlists" element={<SetlistsPage />} />
+            <Route path="/setlists/:id" element={<SetlistPage />} />
             <Route path="/group" element={<GroupPage />} />
           </Route>
           <Route path="/concert/:setlistId/:position" element={<RequireAuth><Placeholder title="Концерт" /></RequireAuth>} />

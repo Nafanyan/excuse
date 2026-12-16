@@ -30,3 +30,14 @@ test.skipIf(!process.env.SB_SERVICE)('data layer against local supabase', async 
   expect(await listVersions(listed[2].id)).toHaveLength(2);
   expect((await getSong(song.id)).isNew).toBe(true);
 });
+
+import { createSetlist, getSetlist, setSetlistSongs } from '../data/setlists';
+
+test.skipIf(!process.env.SB_SERVICE)('setlist reorder keeps positions unique', async () => {
+  const a = await createSong({ title: 'A' });
+  const b = await createSong({ title: 'B' });
+  const set = await createSetlist({ name: 'Клуб', date: '2026-12-20' });
+  await setSetlistSongs(set.id, [a.id, b.id]);
+  await setSetlistSongs(set.id, [b.id, a.id]);
+  expect((await getSetlist(set.id)).songs.map((s) => s.title)).toEqual(['B', 'A']);
+});
