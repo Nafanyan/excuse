@@ -1,7 +1,7 @@
 /// <reference types="vitest/config" />
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
-import { alphaTab } from '@coderline/alphatab/vite';
+import { alphaTab } from '@coderline/alphatab-vite';
 
 export default defineConfig({
   base: process.env.VITE_BASE ?? '/excuse/',
