@@ -10,6 +10,23 @@ interface AuthState {
   signOut: () => Promise<void>;
 }
 
+/**
+ * The user of the session stored by supabase-js. Offline, an expired access token cannot be refreshed and
+ * getSession() returns null although the session is still stored; the app then works read-only from cache.
+ * An explicit sign-out removes the stored session, so this returns null after it.
+ */
+export function storedUser(): User | null {
+  for (let i = 0; i < localStorage.length; i++) {
+    const key = localStorage.key(i);
+    if (!key || !/^sb-.+-auth-token$/.test(key)) continue;
+    try {
+      const user = JSON.parse(localStorage.getItem(key) ?? 'null')?.user;
+      if (user?.id) return user as User;
+    } catch { /* ignore broken entries */ }
+  }
+  return null;
+}
+
 const AuthContext = createContext<AuthState>({ user: null, profile: null, loading: true, signOut: async () => {} });
 
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -18,11 +35,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => {
-      setUser(data.session?.user ?? null);
-      setLoading(false);
-    });
-    const { data } = supabase.auth.onAuthStateChange((_event, session) => setUser(session?.user ?? null));
+    supabase.auth.getSession()
+      .then(({ data }) => setUser(data.session?.user ?? storedUser()))
+      .catch(() => setUser(storedUser()))
+      .finally(() => setLoading(false));
+    const { data } = supabase.auth.onAuthStateChange((event, session) =>
+      setUser(session?.user ?? (event === 'SIGNED_OUT' ? null : storedUser())));
     return () => data.subscription.unsubscribe();
   }, []);
 
