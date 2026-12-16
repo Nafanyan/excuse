@@ -4,7 +4,7 @@ update public.songs
    set duration_sec = (substring(notes from '^Длительность (\d{1,2}):\d{2}\s*$'))::int * 60
                     + (substring(notes from '^Длительность \d{1,2}:(\d{2})\s*$'))::int,
        notes = ''
- where notes ~ '^Длительность \d{1,2}:\d{2}\s*$' and duration_sec is null;
+ where notes ~ '^Длительность \d{1,2}:\d{2}\s*$' and notes !~ '^Длительность 0?0:00' and duration_sec is null;
 
 -- Setlist blocks: header rows inside the ordered setlist.
 alter table public.setlist_songs alter column song_id drop not null;

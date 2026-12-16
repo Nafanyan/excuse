@@ -33,7 +33,7 @@ async function fetchSetlists(): Promise<SetlistSummary[]> {
 export async function getSetlist(id: string): Promise<SetlistWithSongs> {
   const r = await networkFirst<SetlistWithSongs>(`setlist:${id}`, () => fetchSetlist(id));
   // Cached before blocks existed: { setlist, songs } only.
-  if (!r.items) return withSongs(r.setlist, r.songs.map((song) => ({ kind: 'song', song })));
+  if (!r.items) return withSongs(r.setlist, r.songs.filter(Boolean).map((song) => ({ kind: 'song', song })));
   return r;
 }
 

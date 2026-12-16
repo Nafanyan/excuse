@@ -58,3 +58,9 @@ test('listSetlists sums song durations and counts songs without one', async () =
   expect(s).toMatchObject({ id: 'set-1', totalSec: 300, missing: 1 });
   expect(s).not.toHaveProperty('setlist_songs');
 });
+
+test('an old cached setlist with block rows as null songs drops them', async () => {
+  networkFirst.mockResolvedValueOnce({ setlist, songs: [song, null] });
+  const r = await getSetlist('set-1');
+  expect(r.items).toEqual([{ kind: 'song', song }]);
+});
