@@ -7,7 +7,7 @@ export function useOfflineStatus(setlistId: string, refreshKey: unknown = null):
   useEffect(() => {
     let alive = true;
     setReport(null);
-    cacheSetlist(setlistId).then((r) => alive && setReport(r)).catch(() => alive && setReport({ total: 0, cached: 0, missing: [] }));
+    cacheSetlist(setlistId).then((r) => alive && setReport(r)).catch(() => alive && setReport({ total: 0, cached: 0, missing: [], failed: true }));
     const again = () => cacheSetlist(setlistId).then((r) => alive && setReport(r)).catch(() => {});
     window.addEventListener('online', again);
     return () => { alive = false; window.removeEventListener('online', again); };

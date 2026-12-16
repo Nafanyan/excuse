@@ -14,6 +14,7 @@ vi.mock('../data/songs', () => ({ getSong: data.getSong }));
 vi.mock('../data/parts', () => ({ listParts: data.listParts, fetchPartFile: data.fetchPartFile }));
 
 import { cacheFirst, cacheSetlist, networkFirst } from './cache';
+import { NETWORK_TIMEOUT_MS } from './idb';
 import OfflineStatus from './OfflineStatus';
 
 beforeEach(() => clear());
@@ -55,4 +56,27 @@ test('status line says what is not downloaded', () => {
 test('status line confirms everything is downloaded', () => {
   render(<OfflineStatus report={{ total: 3, cached: 3, missing: [] }} />);
   expect(screen.getByText('✓ Всё скачано, программа откроется без интернета')).toBeInTheDocument();
+});
+
+test('a song whose parts list cannot be loaded counts as not downloaded', async () => {
+  data.getSetlist.mockResolvedValue({ setlist: { id: 's' }, songs: [{ id: 'song1' }] });
+  data.getSong.mockResolvedValue({});
+  data.listParts.mockRejectedValue(new TypeError('Failed to fetch'));
+  const report = await cacheSetlist('s');
+  expect(report.missing).toEqual([{ songId: 'song1', partId: null }]);
+  expect(report.cached).toBeLessThan(report.total);
+});
+
+test('a hanging network falls back to the cache after the timeout', async () => {
+  await networkFirst('song:slow', async () => 'cached copy');
+  vi.useFakeTimers();
+  const pending = networkFirst('song:slow', () => new Promise<string>(() => {}));
+  await vi.advanceTimersByTimeAsync(NETWORK_TIMEOUT_MS + 10);
+  vi.useRealTimers();
+  await expect(pending).resolves.toBe('cached copy');
+});
+
+test('status line admits when the check itself failed', () => {
+  render(<OfflineStatus report={{ total: 0, cached: 0, missing: [], failed: true }} />);
+  expect(screen.getByText('Не удалось проверить, что скачано. Откройте программу с интернетом.')).toBeInTheDocument();
 });

@@ -20,6 +20,7 @@ export default function ConcertPage() {
   const [data, setData] = useState<SetlistWithSongs | null>(null);
   const [instruments, setInstruments] = useState<Instrument[]>([]);
   const [parts, setParts] = useState<PartWithVersion[] | null>(null);
+  const [partsError, setPartsError] = useState(false);
   const [score, setScore] = useState<Score | null>(null);
   const [scoreError, setScoreError] = useState(false);
   const [playing, setPlaying] = useState(false);
@@ -38,8 +39,8 @@ export default function ConcertPage() {
   const total = data?.songs.length ?? 0;
 
   useEffect(() => {
-    setParts(null); setPlaying(false);
-    if (song) listParts(song.id).then(setParts).catch(() => setParts([]));
+    setParts(null); setPartsError(false); setPlaying(false);
+    if (song) listParts(song.id).then(setParts).catch(() => { setPartsError(true); setParts([]); });
   }, [song?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const choice = useMemo(() => (parts ? pickPart(parts, preferred) : null), [parts, preferred]);
@@ -97,6 +98,7 @@ export default function ConcertPage() {
       </nav>
 
       <div className="concert-body" ref={scroller}>
+        {partsError && <p className="warn">Партии не скачаны</p>}
         {part && scoreError && <p className="warn">Партия не скачана</p>}
         {part && !scoreError && score && (
           <ScoreView ref={view} score={score} trackIndex={part.version.track_index} mode={mode} dark

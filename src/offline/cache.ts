@@ -5,7 +5,8 @@ import { getSong } from '../data/songs';
 
 export { cacheFirst, networkFirst };
 
-export interface CacheReport { total: number; cached: number; missing: { songId: string; partId: string }[] }
+/** partId null: the song's parts list itself could not be loaded. failed: the check could not run at all. */
+export interface CacheReport { total: number; cached: number; missing: { songId: string; partId: string | null }[]; failed?: boolean }
 
 /** Downloads everything a setlist needs on stage: songs, their parts and part files. */
 export async function cacheSetlist(setlistId: string): Promise<CacheReport> {
@@ -23,7 +24,14 @@ export async function cacheSong(songId: string): Promise<CacheReport> {
 
 async function cacheSongInto(songId: string, report: CacheReport) {
   await getSong(songId).catch(() => {});
-  const parts = await listParts(songId).catch(() => []);
+  let parts;
+  try {
+    parts = await listParts(songId);
+  } catch {
+    report.total++;
+    report.missing.push({ songId, partId: null });
+    return;
+  }
   // A file may hold several parts; download each file once but count every part.
   const files = new Map<string, Promise<boolean>>();
   for (const p of parts) {

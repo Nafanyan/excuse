@@ -11,11 +11,14 @@ vi.mock('../data/setlists', () => ({
   getSetlist: vi.fn().mockResolvedValue({ setlist: { id: 's1', name: 'Клуб' }, songs: [song('a', 'Первая'), song('b', 'Вторая')] }),
 }));
 vi.mock('../data/group', () => ({ listInstruments: vi.fn().mockResolvedValue([{ id: 'bass1', label: 'Бас', kind: 'bass' }]) }));
+const listParts = vi.hoisted(() => vi.fn());
 vi.mock('../data/parts', () => ({
-  listParts: vi.fn().mockResolvedValue([{ id: 'p1', label: 'Bass', instrument_id: 'bass1', version: { track_index: 0, tuning: [41, 36, 31, 26] }, file: { id: 'f1' } }]),
+  listParts,
   loadPartScore: vi.fn().mockRejectedValue(new TypeError('Failed to fetch')),
 }));
 vi.mock('../score/ScoreView', () => ({ default: () => <div>score</div> }));
+
+beforeEach(() => { listParts.mockResolvedValue([{ id: 'p1', label: 'Bass', instrument_id: 'bass1', version: { track_index: 0, tuning: [41, 36, 31, 26] }, file: { id: 'f1' } }]); });
 
 function Where() { return <span data-testid="where">{useLocation().pathname}</span>; }
 const renderAt = (path: string) => render(
@@ -41,4 +44,11 @@ test('next is disabled on the last song', async () => {
   renderAt('/concert/s1/1');
   expect(await screen.findByText('2/2')).toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Следующая' })).toBeDisabled();
+});
+
+test('parts that could not be loaded are announced above the lyrics', async () => {
+  listParts.mockImplementation(async () => { throw new TypeError('Failed to fetch'); });
+  renderAt('/concert/s1/0');
+  expect(await screen.findByText('Партии не скачаны')).toBeInTheDocument();
+  expect(screen.getByText('Текст Первая')).toBeInTheDocument();
 });
