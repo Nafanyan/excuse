@@ -1,15 +1,20 @@
+import { networkFirst } from '../offline/idb';
 import { supabase } from './supabase';
 import type { Setlist, Song } from './types';
 
 export interface SetlistWithSongs { setlist: Setlist; songs: Song[] }
 
-export async function listSetlists(): Promise<Setlist[]> {
+export const listSetlists = () => networkFirst('setlists', fetchSetlists);
+
+async function fetchSetlists(): Promise<Setlist[]> {
   const { data, error } = await supabase.from('setlists').select('*').order('date', { ascending: false, nullsFirst: true });
   if (error) throw error;
   return data as Setlist[];
 }
 
-export async function getSetlist(id: string): Promise<SetlistWithSongs> {
+export const getSetlist = (id: string) => networkFirst(`setlist:${id}`, () => fetchSetlist(id));
+
+async function fetchSetlist(id: string): Promise<SetlistWithSongs> {
   const [s, items] = await Promise.all([
     supabase.from('setlists').select('*').eq('id', id).single(),
     supabase.from('setlist_songs').select('position, song:songs(*)').eq('setlist_id', id).order('position'),

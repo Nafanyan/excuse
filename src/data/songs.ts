@@ -1,3 +1,4 @@
+import { networkFirst } from '../offline/idb';
 import { supabase } from './supabase';
 import type { Song, SongStatus, Tag } from './types';
 
@@ -17,7 +18,9 @@ const toItem = (row: Row, views: Map<string, string>): SongListItem => {
   return { ...song, tags: song_tags.map((st) => st.tags).filter((t): t is Tag => !!t), isNew: !seen || seen < song.updated_at };
 };
 
-export async function listSongs(filter: SongFilter = {}): Promise<SongListItem[]> {
+export const listSongs = (filter: SongFilter = {}) => networkFirst(`songs:${JSON.stringify(filter)}`, () => fetchSongs(filter));
+
+async function fetchSongs(filter: SongFilter): Promise<SongListItem[]> {
   let q = supabase.from('songs').select('*, song_tags(tags(id, name))').order('title');
   if (filter.status) q = q.eq('status', filter.status);
   if (filter.createdBy) q = q.eq('created_by', filter.createdBy);
@@ -27,7 +30,9 @@ export async function listSongs(filter: SongFilter = {}): Promise<SongListItem[]
   return filter.tagId ? items.filter((s) => s.tags.some((t) => t.id === filter.tagId)) : items;
 }
 
-export async function getSong(id: string): Promise<SongListItem> {
+export const getSong = (id: string) => networkFirst(`song:${id}`, () => fetchSong(id));
+
+async function fetchSong(id: string): Promise<SongListItem> {
   const [{ data, error }, views] = await Promise.all([
     supabase.from('songs').select('*, song_tags(tags(id, name))').eq('id', id).single(),
     myViews(),
@@ -51,7 +56,9 @@ export async function markViewed(songId: string): Promise<void> {
   await supabase.from('song_views').upsert({ song_id: songId, viewed_at: new Date().toISOString() });
 }
 
-export async function listTags(): Promise<Tag[]> {
+export const listTags = () => networkFirst('tags', fetchTags);
+
+async function fetchTags(): Promise<Tag[]> {
   const { data, error } = await supabase.from('tags').select('id, name').order('name');
   if (error) throw error;
   return data as Tag[];

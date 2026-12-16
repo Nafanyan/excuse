@@ -4,3 +4,5 @@ dist
 .env.local
 .superpowers/
 supabase/.temp
+public/font/
+public/soundfont/

@@ -10,6 +10,7 @@ import { semitones } from '../util/ru';
 import ImportReview from './ImportReview';
 import { matchTracks, type TrackMapping } from './matchTracks';
 import PartPanel from './PartPanel';
+import { cacheSong } from '../offline/cache';
 
 interface PendingImport { bytes: Uint8Array; name: string; summary: ScoreSummary; mapping: TrackMapping[] }
 
@@ -36,6 +37,7 @@ export default function SongPage() {
   }, [id]);
 
   useEffect(() => {
+    cacheSong(id).catch(() => {});
     load().then(() => markViewed(id)).catch(() => setMessage('Песня не найдена'));
     listInstruments().then(setInstruments).catch(() => {});
     listMembers().then(setMembers).catch(() => {});

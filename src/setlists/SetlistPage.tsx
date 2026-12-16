@@ -7,6 +7,8 @@ import { deleteSetlist, getSetlist, setSetlistSongs, updateSetlist } from '../da
 import { listSongs, type SongListItem } from '../data/songs';
 import type { Setlist, Song } from '../data/types';
 import StatusBadge from '../songs/StatusBadge';
+import OfflineStatus from '../offline/OfflineStatus';
+import { useOfflineStatus } from '../offline/useOfflineStatus';
 
 function Row({ song, index, onRemove, marker }: { song: Song; index: number; onRemove: () => void; marker?: React.ReactNode }) {
   const { attributes, listeners, setNodeRef, transform, transition } = useSortable({ id: song.id });
@@ -29,6 +31,8 @@ export default function SetlistPage() {
   const [songs, setSongs] = useState<Song[]>([]);
   const [library, setLibrary] = useState<SongListItem[]>([]);
   const [adding, setAdding] = useState('');
+  const report = useOfflineStatus(id, songs.map((s) => s.id).join());
+  const missingSongs = new Set(report?.missing.map((m) => m.songId));
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
     useSensor(TouchSensor, { activationConstraint: { delay: 150, tolerance: 5 } }),
@@ -57,11 +61,13 @@ export default function SetlistPage() {
         <input className="title-input" aria-label="Название программы" defaultValue={setlist.name} onBlur={(e) => updateSetlist(id, { name: e.target.value })} />
         <input type="date" aria-label="Дата" defaultValue={setlist.date ?? ''} onChange={(e) => updateSetlist(id, { date: e.target.value || null })} />
       </div>
+      <OfflineStatus report={report} />
       {songs.length > 0 && <Link className="button big" to={`/concert/${id}/0`}>▶ Концертный режим</Link>}
       <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
         <SortableContext items={songs.map((s) => s.id)} strategy={verticalListSortingStrategy}>
           <ol className="list">
-            {songs.map((s, i) => <Row key={s.id} song={s} index={i} onRemove={() => save(songs.filter((x) => x.id !== s.id))} />)}
+            {songs.map((s, i) => <Row key={s.id} song={s} index={i} onRemove={() => save(songs.filter((x) => x.id !== s.id))}
+              marker={missingSongs.has(s.id) ? <span className="badge warn">не скачано</span> : undefined} />)}
           </ol>
         </SortableContext>
       </DndContext>

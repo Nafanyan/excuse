@@ -1,3 +1,4 @@
+import { networkFirst } from '../offline/idb';
 import type { CheckInstrument } from '../tuning/check';
 import { highest, lowest } from '../tuning/tunings';
 import { supabase } from './supabase';
@@ -19,13 +20,17 @@ export function validateInstrument(i: InstrumentInput): string | null {
   return null;
 }
 
-export async function listInstruments(): Promise<Instrument[]> {
+export const listInstruments = () => networkFirst('instruments', fetchInstruments);
+
+async function fetchInstruments(): Promise<Instrument[]> {
   const { data, error } = await supabase.from('instruments').select('*').order('created_at');
   if (error) throw error;
   return data as Instrument[];
 }
 
-export async function listMembers(): Promise<Profile[]> {
+export const listMembers = () => networkFirst('members', fetchMembers);
+
+async function fetchMembers(): Promise<Profile[]> {
   const { data, error } = await supabase.from('profiles').select('*').eq('active', true).order('created_at');
   if (error) throw error;
   return data as Profile[];

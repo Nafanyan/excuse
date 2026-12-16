@@ -1,3 +1,4 @@
+import { cacheFirst, networkFirst } from '../offline/idb';
 import { applyShift, parseScore, summarize, type Score } from '../score/loadScore';
 import type { TrackMapping } from '../songs/matchTracks';
 import { supabase } from './supabase';
@@ -44,7 +45,9 @@ export async function importScoreFile(
   return parts;
 }
 
-export async function listParts(songId: string): Promise<PartWithVersion[]> {
+export const listParts = (songId: string) => networkFirst(`parts:${songId}`, () => fetchParts(songId));
+
+async function fetchParts(songId: string): Promise<PartWithVersion[]> {
   const { data, error } = await supabase.from('parts')
     .select('*, version:part_versions!parts_current_version_fk(*, file:part_files(*))')
     .eq('song_id', songId).order('created_at');
@@ -90,11 +93,13 @@ export async function deletePart(partId: string): Promise<void> {
   if (error) throw error;
 }
 
-/** Raw bytes of a stored file; the offline cache (Task 14) wraps this. */
-export async function fetchPartFile(file: PartFile): Promise<Uint8Array> {
-  const { data, error } = await supabase.storage.from('parts').download(file.storage_path);
-  if (error) throw error;
-  return new Uint8Array(await data.arrayBuffer());
+/** Raw bytes of a stored file; kept on the device after the first download. */
+export function fetchPartFile(file: PartFile): Promise<Uint8Array> {
+  return cacheFirst(`file:${file.id}`, async () => {
+    const { data, error } = await supabase.storage.from('parts').download(file.storage_path);
+    if (error) throw error;
+    return new Uint8Array(await data.arrayBuffer());
+  });
 }
 
 const scores = new Map<string, Score>();
