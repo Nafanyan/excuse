@@ -6,25 +6,17 @@ import { getSong, markViewed, setTags, updateSong, type SongListItem } from '../
 import { STATUS_LABELS, type Instrument, type Profile, type SongStatus } from '../data/types';
 import { parseScore, summarize, type ScoreSummary } from '../score/loadScore';
 import { shiftTuning, tuningName } from '../tuning/tunings';
+import { semitones } from '../util/ru';
 import ImportReview from './ImportReview';
 import { matchTracks, type TrackMapping } from './matchTracks';
 import PartPanel from './PartPanel';
 
 interface PendingImport { bytes: Uint8Array; name: string; summary: ScoreSummary; mapping: TrackMapping[] }
 
-const plural = (n: number) => {
-  const a = Math.abs(n) % 100, b = a % 10;
-  if (a > 10 && a < 20) return 'полутонов';
-  if (b === 1) return 'полутон';
-  if (b >= 2 && b <= 4) return 'полутона';
-  return 'полутонов';
-};
-
 export function shiftLabel(shift: number): string {
   if (shift === 0) return 'как в оригинале';
-  return `${shift > 0 ? 'выше' : 'ниже'} на ${Math.abs(shift)} ${plural(shift)}`;
+  return `${shift > 0 ? 'выше' : 'ниже'} на ${semitones(shift)}`;
 }
-export { plural };
 
 export default function SongPage() {
   const { id = '' } = useParams();
