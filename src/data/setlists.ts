@@ -13,10 +13,21 @@ function withSongs(setlist: Setlist, items: SetlistItem[]): SetlistWithSongs {
 
 export const listSetlists = () => networkFirst('setlists', fetchSetlists);
 
-async function fetchSetlists(): Promise<Setlist[]> {
-  const { data, error } = await supabase.from('setlists').select('*').order('date', { ascending: false, nullsFirst: true });
+export type SetlistSummary = Setlist & { totalSec: number; missing: number };
+
+async function fetchSetlists(): Promise<SetlistSummary[]> {
+  const { data, error } = await supabase.from('setlists').select('*, setlist_songs(song:songs(duration_sec))')
+    .order('date', { ascending: false, nullsFirst: true });
   if (error) throw error;
-  return data as Setlist[];
+  type Row = Setlist & { setlist_songs: { song: { duration_sec: number | null } | null }[] };
+  return (data as Row[]).map(({ setlist_songs, ...s }) => {
+    const songs = setlist_songs.flatMap((r) => (r.song ? [r.song] : []));
+    return {
+      ...s,
+      totalSec: songs.reduce((a, x) => a + (x.duration_sec ?? 0), 0),
+      missing: songs.filter((x) => !x.duration_sec).length,
+    };
+  });
 }
 
 export async function getSetlist(id: string): Promise<SetlistWithSongs> {

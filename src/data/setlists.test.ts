@@ -6,7 +6,7 @@ const networkFirst = vi.hoisted(() => vi.fn((_key: string, fn: () => Promise<unk
 vi.mock('./supabase', () => ({ supabase: { rpc, from } }));
 vi.mock('../offline/idb', () => ({ networkFirst }));
 
-import { getSetlist, setSetlistItems, setSetlistSongs } from './setlists';
+import { getSetlist, listSetlists, setSetlistItems, setSetlistSongs } from './setlists';
 
 const setlist = { id: 'set-1', name: 'Бульдог', date: null, created_by: 'u', created_at: '' };
 const song = { id: 'a', title: 'A' };
@@ -48,4 +48,13 @@ test('an old cached setlist without items still works', async () => {
   const r = await getSetlist('set-1');
   expect(r.items).toEqual([{ kind: 'song', song }]);
   expect(r.songs).toEqual([song]);
+});
+
+test('listSetlists sums song durations and counts songs without one', async () => {
+  from.mockImplementation(() => chain({ data: [{ ...setlist, setlist_songs: [
+    { song: { duration_sec: 200 } }, { song: null }, { song: { duration_sec: null } }, { song: { duration_sec: 100 } },
+  ] }], error: null }));
+  const [s] = await listSetlists();
+  expect(s).toMatchObject({ id: 'set-1', totalSec: 300, missing: 1 });
+  expect(s).not.toHaveProperty('setlist_songs');
 });

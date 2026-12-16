@@ -1,11 +1,11 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { createSetlist, listSetlists } from '../data/setlists';
-import type { Setlist } from '../data/types';
+import { createSetlist, listSetlists, type SetlistSummary } from '../data/setlists';
+import { formatDuration } from '../util/duration';
 
 export default function SetlistsPage() {
   const navigate = useNavigate();
-  const [setlists, setSetlists] = useState<Setlist[]>([]);
+  const [setlists, setSetlists] = useState<SetlistSummary[]>([]);
   const [name, setName] = useState('');
   const [date, setDate] = useState('');
 
@@ -26,6 +26,7 @@ export default function SetlistsPage() {
             <Link to={`/setlists/${s.id}`} className="song-row">
               <strong className="grow">{s.name}</strong>
               {s.date && <span className="muted">{new Date(s.date).toLocaleDateString('ru-RU')}</span>}
+              {s.totalSec > 0 && <span className="muted">· {formatDuration(s.totalSec)}</span>}
             </Link>
           </li>
         ))}
