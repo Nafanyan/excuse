@@ -6,6 +6,7 @@ import { getSong, markViewed, setTags, updateSong, type SongListItem } from '../
 import { STATUS_LABELS, type Instrument, type Profile, type SongStatus } from '../data/types';
 import { parseScore, summarize, type ScoreSummary } from '../score/loadScore';
 import { shiftTuning, tuningName } from '../tuning/tunings';
+import { formatDuration, parseDuration } from '../util/duration';
 import { semitones } from '../util/ru';
 import ImportReview from './ImportReview';
 import { matchTracks, type TrackMapping } from './matchTracks';
@@ -22,7 +23,7 @@ export function shiftLabel(shift: number): string {
 export default function SongPage() {
   const { id = '' } = useParams();
   const [song, setSong] = useState<SongListItem | null>(null);
-  const [draft, setDraft] = useState<Partial<SongListItem> & { tagText?: string }>({});
+  const [draft, setDraft] = useState<Partial<SongListItem> & { tagText?: string; durationText?: string }>({});
   const [parts, setParts] = useState<PartWithVersion[]>([]);
   const [instruments, setInstruments] = useState<Instrument[]>([]);
   const [members, setMembers] = useState<Profile[]>([]);
@@ -33,7 +34,7 @@ export default function SongPage() {
   const load = useCallback(async () => {
     const s = await getSong(id);
     setSong(s);
-    setDraft({ ...s, tagText: s.tags.map((t) => t.name).join(', ') });
+    setDraft({ ...s, tagText: s.tags.map((t) => t.name).join(', '), durationText: s.duration_sec ? formatDuration(s.duration_sec) : '' });
     setParts(await listParts(id));
   }, [id]);
 
@@ -50,13 +51,15 @@ export default function SongPage() {
   const author = members.find((m) => m.id === song.created_by)?.display_name;
 
   async function save() {
-    const { tagText, tags: _t, isNew: _n, ...rest } = draft;
+    const { tagText, durationText, tags: _t, isNew: _n, ...rest } = draft;
+    const duration = parseDuration(durationText ?? '');
+    if (duration === 'invalid') { setMessage('Длительность в формате м:сс'); return; }
     setBusy(true);
     setMessage(null);
     try {
       await updateSong(id, {
         title: rest.title, artist: rest.artist, status: rest.status, notes: rest.notes, lyrics: rest.lyrics,
-        bpm: rest.bpm || null, shift: rest.shift ?? 0, songsterr_url: rest.songsterr_url || null,
+        bpm: rest.bpm || null, duration_sec: duration, shift: rest.shift ?? 0, songsterr_url: rest.songsterr_url || null,
       });
       await setTags(id, (tagText ?? '').split(','));
       await markViewed(id);
@@ -103,6 +106,7 @@ export default function SongPage() {
       <h1>{song.title} <small className="muted">{song.artist}</small></h1>
       <p className="muted">
         {firstTuned?.version.tuning && <>Строй: <strong>{tuningName(shiftTuning(firstTuned.version.tuning, song.shift))}</strong> ({shiftLabel(song.shift)}) · </>}
+        {song.duration_sec && <>{formatDuration(song.duration_sec)} · </>}
         {song.bpm && <>{song.bpm} bpm · </>}
         {author && <>добавил {author}, </>}{new Date(song.created_at).toLocaleDateString('ru-RU')}
         {song.songsterr_url && <> · <a href={song.songsterr_url} target="_blank" rel="noreferrer">Songsterr</a></>}
@@ -118,6 +122,7 @@ export default function SongPage() {
               {Object.entries(STATUS_LABELS).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
             </select>
           </label>
+          <label>Длительность<input value={draft.durationText ?? ''} placeholder="м:сс" onChange={(e) => set({ durationText: e.target.value })} /></label>
           <label>BPM<input type="number" min={20} max={400} value={draft.bpm ?? ''} onChange={(e) => set({ bpm: Number(e.target.value) || null })} /></label>
           <label>
             Сдвиг, полутоны

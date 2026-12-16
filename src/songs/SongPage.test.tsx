@@ -24,3 +24,24 @@ test('a failed save is reported, not silently dropped', async () => {
   await userEvent.click(await screen.findByRole('button', { name: 'Сохранить' }));
   expect(await screen.findByText('Не удалось сохранить: Failed to fetch')).toBeInTheDocument();
 });
+
+function renderPage() {
+  render(<MemoryRouter initialEntries={['/songs/s1']}><Routes><Route path="/songs/:id" element={<SongPage />} /></Routes></MemoryRouter>);
+}
+
+test('saves duration typed as m:ss', async () => {
+  updateSong.mockReset().mockResolvedValue(undefined);
+  renderPage();
+  await userEvent.type(await screen.findByLabelText('Длительность'), '4:05');
+  await userEvent.click(screen.getByRole('button', { name: 'Сохранить' }));
+  expect(updateSong).toHaveBeenCalledWith('s1', expect.objectContaining({ duration_sec: 245 }));
+});
+
+test('rejects bad duration', async () => {
+  updateSong.mockReset().mockResolvedValue(undefined);
+  renderPage();
+  await userEvent.type(await screen.findByLabelText('Длительность'), '4:99');
+  await userEvent.click(screen.getByRole('button', { name: 'Сохранить' }));
+  expect(await screen.findByText('Длительность в формате м:сс')).toBeInTheDocument();
+  expect(updateSong).not.toHaveBeenCalled();
+});

@@ -39,6 +39,7 @@ export interface Song {
   artist: string;
   songsterr_url: string | null;
   bpm: number | null;
+  duration_sec: number | null;
   shift: number;
   status: SongStatus;
   notes: string;
