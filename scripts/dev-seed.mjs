@@ -12,6 +12,7 @@ const admin = createClient(status.API_URL, status.SERVICE_ROLE_KEY, { auth: { pe
 const { data: list } = await admin.auth.admin.listUsers();
 let user = list.users.find((u) => u.email === DEV_ADMIN.email);
 if (!user) {
+  await admin.from('allowed_emails').upsert({ email: DEV_ADMIN.email });
   const { data, error } = await admin.auth.admin.createUser({ ...DEV_ADMIN, email_confirm: true, user_metadata: { display_name: 'Админ' } });
   if (error) throw error;
   user = data.user;

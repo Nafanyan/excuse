@@ -6,13 +6,18 @@ import MembersAdmin from './MembersAdmin';
 const db = vi.hoisted(() => ({
   rows: [] as { id: string; display_name: string; role: string; active: boolean }[],
   update: vi.fn(),
+  pending: [] as { email: string; display_name: string }[],
+  remove: vi.fn(),
+  rpc: vi.fn(),
 }));
 vi.mock('../data/supabase', () => ({
   appUrl: () => 'https://x/',
   supabase: {
     functions: { invoke: vi.fn() },
-    from: () => ({
-      select: () => ({ order: () => Promise.resolve({ data: db.rows }) }),
+    rpc: db.rpc,
+    from: (table: string) => ({
+      select: () => ({ order: () => Promise.resolve({ data: table === 'allowed_emails' ? db.pending : db.rows }) }),
+      delete: () => ({ eq: (_c: string, email: string) => { db.remove(email); return Promise.resolve({ error: null }); } }),
       update: (patch: unknown) => ({ eq: (_c: string, id: string) => { db.update(patch, id); return Promise.resolve({ error: null }); } }),
     }),
   },
@@ -20,6 +25,9 @@ vi.mock('../data/supabase', () => ({
 
 beforeEach(() => {
   db.update.mockClear();
+  db.remove.mockClear();
+  db.rpc.mockReset().mockResolvedValue({ data: 'added', error: null });
+  db.pending = [];
   db.rows = [
     { id: 'me', display_name: 'Илья', role: 'admin', active: true },
     { id: 'u2', display_name: 'Свят', role: 'member', active: false },
@@ -36,4 +44,20 @@ test('active members have no admit button', async () => {
   render(<MembersAdmin selfId="me" />);
   expect(await screen.findByText('Свят')).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Пустить в группу Илья' })).toBeNull();
+});
+
+test('adding a member allows their email to register', async () => {
+  render(<MembersAdmin selfId="me" />);
+  await userEvent.type(screen.getByLabelText('Имя'), 'Петя');
+  await userEvent.type(screen.getByLabelText('Почта'), 'petya@test.ru');
+  await userEvent.click(screen.getByRole('button', { name: 'Добавить' }));
+  expect(db.rpc).toHaveBeenCalledWith('add_member', { p_email: 'petya@test.ru', p_name: 'Петя' });
+  expect(await screen.findByRole('status')).toHaveTextContent('petya@test.ru теперь может зарегистрироваться');
+});
+
+test('an email that has not registered yet can be taken off the list', async () => {
+  db.pending = [{ email: 'petya@test.ru', display_name: 'Петя' }];
+  render(<MembersAdmin selfId="me" />);
+  await userEvent.click(await screen.findByRole('button', { name: 'Отменить petya@test.ru' }));
+  expect(db.remove).toHaveBeenCalledWith('petya@test.ru');
 });

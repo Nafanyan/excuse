@@ -1,6 +1,7 @@
-import { useEffect } from 'react';
-import { HashRouter, Navigate, Route, Routes, useNavigate } from 'react-router-dom';
+import { useEffect, type ReactNode } from 'react';
+import { HashRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AuthProvider, useAuth } from './auth/AuthProvider';
+import EmailLinkPage from './auth/EmailLinkPage';
 import LoginPage from './auth/LoginPage';
 import RequireAuth from './auth/RequireAuth';
 import SetPasswordPage from './auth/SetPasswordPage';
@@ -13,26 +14,26 @@ import SetlistsPage from './setlists/SetlistsPage';
 import SetlistPage from './setlists/SetlistPage';
 import ConcertPage from './concert/ConcertPage';
 
-/** Invite links come back as ?invite=1; send the new member to choose a password. */
-function InviteRedirect() {
-  const { user } = useAuth();
-  const navigate = useNavigate();
+/**
+ * supabase-js reads the emailed link's token from the hash while loading; the router would overwrite it,
+ * so routes start only afterwards. RequireAuth then holds the person on /set-password.
+ */
+function Router({ children }: { children: ReactNode }) {
+  const { loading } = useAuth();
   useEffect(() => {
-    if (user && new URLSearchParams(window.location.search).get('invite') === '1') {
-      window.history.replaceState(null, '', window.location.pathname + window.location.hash);
-      navigate('/set-password');
-    }
-  }, [user, navigate]);
-  return null;
+    if (!loading && window.location.search) window.history.replaceState(null, '', window.location.pathname + window.location.hash);
+  }, [loading]);
+  return loading ? <p className="muted">Загрузка…</p> : <HashRouter>{children}</HashRouter>;
 }
 
 export default function App() {
   return (
     <AuthProvider>
-      <HashRouter>
-        <InviteRedirect />
+      <Router>
         <Routes>
           <Route path="/login" element={<LoginPage />} />
+          <Route path="/register" element={<EmailLinkPage key="register" mode="register" />} />
+          <Route path="/forgot" element={<EmailLinkPage key="forgot" mode="forgot" />} />
           <Route path="/set-password" element={<RequireAuth><SetPasswordPage /></RequireAuth>} />
           <Route element={<RequireAuth><Layout /></RequireAuth>}>
             <Route path="/songs" element={<SongListPage />} />
@@ -45,7 +46,7 @@ export default function App() {
           <Route path="/concert/:setlistId/:position" element={<RequireAuth><ConcertPage /></RequireAuth>} />
           <Route path="*" element={<Navigate to="/songs" replace />} />
         </Routes>
-      </HashRouter>
+      </Router>
     </AuthProvider>
   );
 }

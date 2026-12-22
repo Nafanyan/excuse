@@ -2,15 +2,20 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { appUrl, supabase } from '../data/supabase';
 import type { Profile } from '../data/types';
 
-/** Admin-only: invite members by email and block former members. */
+interface Pending { email: string; display_name: string }
+
+/** Admin-only: choose whose email may register and block former members. */
 export default function MembersAdmin({ selfId }: { selfId: string }) {
   const [members, setMembers] = useState<Profile[]>([]);
+  const [pending, setPending] = useState<Pending[]>([]);
   const [email, setEmail] = useState('');
   const [name, setName] = useState('');
   const [message, setMessage] = useState<string | null>(null);
 
-  const load = () =>
+  const load = () => {
     supabase.from('profiles').select('*').order('created_at').then(({ data }) => setMembers((data ?? []) as Profile[]));
+    supabase.from('allowed_emails').select('email, display_name').order('created_at').then(({ data }) => setPending((data ?? []) as Pending[]));
+  };
   const waiting = members.filter((p) => !p.active);
   useEffect(() => { load(); }, []);
 
@@ -24,17 +29,21 @@ export default function MembersAdmin({ selfId }: { selfId: string }) {
     return data;
   }
 
-  async function invite(e: FormEvent) {
+  async function add(e: FormEvent) {
     e.preventDefault();
     setMessage(null);
-    try {
-      await call({ op: 'invite', email, displayName: name, redirectTo: `${appUrl()}?invite=1` });
-      setMessage(`Приглашение отправлено на ${email}`);
-      setEmail(''); setName('');
-      load();
-    } catch (err) {
-      setMessage((err as Error).message);
-    }
+    const { data, error } = await supabase.rpc('add_member', { p_email: email, p_name: name });
+    if (error) { setMessage('Не удалось добавить участника'); return; }
+    setMessage(data === 'activated'
+      ? `У ${email} уже есть аккаунт, доступ открыт`
+      : `${email} теперь может зарегистрироваться. Отправьте ссылку: ${appUrl()}#/register`);
+    setEmail(''); setName('');
+    load();
+  }
+
+  async function cancel(p: Pending) {
+    const { error } = await supabase.from('allowed_emails').delete().eq('email', p.email);
+    if (error) setMessage(error.message); else load();
   }
 
   async function remove(p: Profile) {
@@ -61,7 +70,7 @@ export default function MembersAdmin({ selfId }: { selfId: string }) {
       {waiting.length > 0 && (
         <>
           <h3>Без доступа</h3>
-          <p className="muted small">Вошли на сайт сами, без приглашения. Пока вы их не пустите, они ничего не видят.</p>
+          <p className="muted small">Аккаунт есть, но доступ закрыт. Пока вы их не пустите, они ничего не видят.</p>
           <ul className="list">
             {waiting.map((p) => (
               <li key={p.id} className="row">
@@ -72,11 +81,24 @@ export default function MembersAdmin({ selfId }: { selfId: string }) {
           </ul>
         </>
       )}
-      <form onSubmit={invite} className="stack">
+      {pending.length > 0 && (
+        <>
+          <h3>Ещё не зарегистрировались</h3>
+          <ul className="list">
+            {pending.map((p) => (
+              <li key={p.email} className="row">
+                <span>{p.display_name} <small className="muted">{p.email}</small></span>
+                <button className="link danger" onClick={() => cancel(p)} aria-label={`Отменить ${p.email}`}>Отменить</button>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      <form onSubmit={add} className="stack">
         <h3>Добавить участника</h3>
         <label>Имя<input value={name} onChange={(e) => setName(e.target.value)} /></label>
         <label>Почта<input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} /></label>
-        <button type="submit">Пригласить</button>
+        <button type="submit">Добавить</button>
         {message && <p role="status">{message}</p>}
       </form>
     </section>

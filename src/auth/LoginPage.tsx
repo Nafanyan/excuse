@@ -1,12 +1,13 @@
 import { useState, type FormEvent } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { appUrl, supabase } from '../data/supabase';
+import { clearMustSetPassword, linkFailed } from './emailLink';
 
 export default function LoginPage() {
   const navigate = useNavigate();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(linkFailed() ? 'Ссылка из письма устарела или уже использована. Запросите новую.' : null);
   const [busy, setBusy] = useState(false);
 
   async function submit(e: FormEvent) {
@@ -16,7 +17,7 @@ export default function LoginPage() {
     const { error } = await supabase.auth.signInWithPassword({ email, password });
     setBusy(false);
     if (error) setError('Неверная почта или пароль');
-    else navigate('/songs');
+    else { clearMustSetPassword(); navigate('/songs'); }
   }
 
   async function google() {
@@ -40,6 +41,7 @@ export default function LoginPage() {
         <button type="submit" disabled={busy}>Войти</button>
       </form>
       <button type="button" className="secondary" onClick={google}>Войти через Google</button>
+      <p className="row between"><Link to="/register">Регистрация</Link><Link to="/forgot">Забыли пароль?</Link></p>
       <p className="muted">Доступ только для участников Excuse. Попросите админа добавить вас.</p>
     </main>
   );

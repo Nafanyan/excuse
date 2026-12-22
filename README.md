@@ -7,9 +7,9 @@
 ## Запуск в интернете (один раз)
 
 1. **Supabase.** Создайте бесплатный проект на supabase.com.
-   - Authentication → Sign In / Providers: выключите *Allow new users to sign up* (регистрация только по приглашению).
+   - Authentication → Sign In / Providers: оставьте включёнными *Allow new users to sign up* и *Confirm email*. Зарегистрироваться всё равно смогут только те, чью почту админ добавил на странице «Группа»: остальных отклоняет база.
    - Authentication → URL Configuration: *Site URL* = адрес сайта, например `https://<логин>.github.io/excuse/`; добавьте его же в *Redirect URLs*.
-   - (необязательно) Google: включите провайдер Google, вставьте Client ID и Secret из Google Cloud Console. Войти через Google сможет только тот, чья почта уже приглашена.
+   - (необязательно) Google: включите провайдер Google, вставьте Client ID и Secret из Google Cloud Console. Войти через Google сможет только тот, чья почта уже добавлена.
 2. **База и функции** (с компьютера, где лежит этот репозиторий):
    ```bash
    npx supabase login
@@ -27,7 +27,7 @@
    select id, 'admin', true from auth.users where email = 'ваша@почта'
    on conflict (id) do update set role = 'admin', active = true;
    ```
-   Дальше участников добавляете на странице «Группа».
+   Дальше участников добавляете на странице «Группа»: человек открывает «Регистрация» на сайте, получает письмо и придумывает пароль.
 
 ## Разработка
 
@@ -56,7 +56,7 @@ npx supabase test db        # права доступа (pgTAP)
 - `src/score` — чтение Guitar Pro / MusicXML, экспорт GP7, отрисовка (alphaTab).
 - `src/data` — работа с Supabase; чтения идут через кэш `src/offline` и доступны без сети.
 - `src/concert` — концертный экран.
-- `supabase/migrations` — схема и права, `supabase/functions/invite-member` — приглашение и удаление участников.
+- `supabase/migrations` — схема и права, `supabase/functions/invite-member` — удаление участников.
 
 ## Songsterr
 
