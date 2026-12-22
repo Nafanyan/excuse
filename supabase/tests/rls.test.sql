@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(24);
+select plan(33);
 
 -- Users: one admin, two members
 insert into auth.users (id, email, instance_id, aud, role, invited_at)
@@ -80,6 +80,35 @@ select lives_ok($$ insert into auth.users (id, email, instance_id, aud, role) va
   ('00000000-0000-0000-0000-0000000000e2', 'new@test', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated') $$, 'added email can register');
 select is((select display_name || ':' || active::text from public.profiles where id = '00000000-0000-0000-0000-0000000000e2'), 'Новичок:true', 'registered member is active and named by the admin');
 select is((select count(*) from public.allowed_emails), 0::bigint, 'the entry is used up');
+
+-- people name themselves; an admin can hand out a temporary password
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-00000000000a","role":"authenticated"}';
+select public.add_member('self@test', 'От админа');
+reset role;
+insert into auth.users (id, email, instance_id, aud, role, raw_user_meta_data) values
+  ('00000000-0000-0000-0000-0000000000e3', 'self@test', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', '{"display_name":"Сам"}');
+select is((select display_name from public.profiles where id = '00000000-0000-0000-0000-0000000000e3'), 'Сам', 'the name chosen at registration wins');
+
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-00000000000b","role":"authenticated"}';
+select throws_ok($$ select public.reset_member_password('00000000-0000-0000-0000-0000000000e3') $$, '42501', null, 'member cannot reset passwords');
+set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-00000000000a","role":"authenticated"}';
+create temp table reset_result on commit drop as select public.reset_member_password('00000000-0000-0000-0000-0000000000e3') as pw;
+select throws_ok($$ select public.reset_member_password('00000000-0000-0000-0000-00000000000a') $$, '42501', null, 'admin cannot reset an admin password, own included');
+select ok((select length(pw) >= 10 from reset_result), 'temporary password is returned');
+reset role;
+select ok((select u.encrypted_password = extensions.crypt(r.pw, u.encrypted_password) from auth.users u, reset_result r where u.id = '00000000-0000-0000-0000-0000000000e3'), 'temporary password works');
+select ok((select email_confirmed_at is not null and (raw_user_meta_data ->> 'temp_password')::boolean from auth.users where id = '00000000-0000-0000-0000-0000000000e3'), 'account is usable and must choose its own password');
+
+-- accounts never confirmed or used go back to the list; everyone else stays
+update auth.users set email_confirmed_at = now() where id <> '00000000-0000-0000-0000-0000000000e2' and email like '%@test';
+update auth.users set last_sign_in_at = null where id = '00000000-0000-0000-0000-0000000000e2';
+create temp table before_release on commit drop as select count(*) as n from auth.users where email like '%@test';
+select public.release_unused_accounts();
+select ok(exists (select 1 from public.allowed_emails where email = 'new@test'), 'unused account is back on the list');
+select ok(not exists (select 1 from auth.users where email = 'new@test'), 'and its address is free again');
+select is((select count(*) from auth.users where email like '%@test'), (select n - 1 from before_release), 'other accounts are untouched');
 
 select * from finish();
 rollback;

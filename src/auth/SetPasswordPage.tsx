@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { supabase } from '../data/supabase';
 import { clearMustSetPassword } from './emailLink';
 
-/** People land here from an emailed link (registration, forgotten password) and choose a password. */
+/** People land here from an emailed link or with a temporary password from the admin, and choose their own. */
 export default function SetPasswordPage() {
   const navigate = useNavigate();
   const [password, setPassword] = useState('');
@@ -14,7 +14,7 @@ export default function SetPasswordPage() {
     e.preventDefault();
     if (password.length < 8) { setError('Минимум 8 символов'); return; }
     if (password !== repeat) { setError('Пароли не совпадают'); return; }
-    const { error } = await supabase.auth.updateUser({ password });
+    const { error } = await supabase.auth.updateUser({ password, data: { temp_password: false } });
     if (error?.code === 'same_password') setError('Это ваш прежний пароль. Придумайте другой.');
     else if (error) setError('Не удалось сохранить пароль. Запросите новую ссылку на странице входа.');
     else { clearMustSetPassword(); navigate('/songs'); }

@@ -97,3 +97,10 @@ ol.list { counter-reset: none; }
 .block-name { color: var(--muted); }
 .block-name.block-start { background: var(--accent); color: var(--accent-fg); padding: 0.1em 0.5em; border-radius: 6px; }
 .concert-head .song-picker { max-width: 9rem; padding: 0.2rem 0.4rem; font-size: 0.95rem; background: #1c1c1c; color: inherit; border: 1px solid #3a3a3a; border-radius: 6px; }
+.chips { border: 0; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.chips legend { padding: 0; margin-bottom: 0.4rem; }
+.chip { display: inline-flex; flex-direction: row; align-items: center; min-height: 44px; padding: 0 1rem; border: 1px solid var(--accent); border-radius: 999px; color: var(--accent); cursor: pointer; }
+.chip input { position: absolute; opacity: 0; width: 1px; height: 1px; min-height: 0; }
+.chip:has(input:checked) { background: var(--accent); color: #fff; }
+.chip:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+.share { overflow-wrap: anywhere; user-select: all; }

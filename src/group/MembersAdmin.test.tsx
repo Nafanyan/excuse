@@ -48,11 +48,10 @@ test('active members have no admit button', async () => {
 
 test('adding a member allows their email to register', async () => {
   render(<MembersAdmin selfId="me" />);
-  await userEvent.type(screen.getByLabelText('Имя'), 'Петя');
   await userEvent.type(screen.getByLabelText('Почта'), 'petya@test.ru');
   await userEvent.click(screen.getByRole('button', { name: 'Добавить' }));
-  expect(db.rpc).toHaveBeenCalledWith('add_member', { p_email: 'petya@test.ru', p_name: 'Петя' });
-  expect(await screen.findByRole('status')).toHaveTextContent('petya@test.ru теперь может зарегистрироваться');
+  expect(db.rpc).toHaveBeenCalledWith('add_member', { p_email: 'petya@test.ru', p_name: '' });
+  expect(await screen.findByRole('status')).toHaveTextContent('https://x/#/register?email=petya%40test.ru');
 });
 
 test('an email that has not registered yet can be taken off the list', async () => {
@@ -60,4 +59,15 @@ test('an email that has not registered yet can be taken off the list', async () 
   render(<MembersAdmin selfId="me" />);
   await userEvent.click(await screen.findByRole('button', { name: 'Отменить petya@test.ru' }));
   expect(db.remove).toHaveBeenCalledWith('petya@test.ru');
+});
+
+test('resetting a password shows a temporary one to pass on', async () => {
+  db.rows[1].active = true;
+  db.rpc.mockResolvedValue({ data: 'abc123temp', error: null });
+  vi.spyOn(window, 'confirm').mockReturnValue(true);
+  render(<MembersAdmin selfId="me" />);
+  await userEvent.click(await screen.findByRole('button', { name: 'Сбросить пароль Свят' }));
+  expect(db.rpc).toHaveBeenCalledWith('reset_member_password', { p_user_id: 'u2' });
+  expect(await screen.findByRole('status')).toHaveTextContent('abc123temp');
+  expect(screen.queryByRole('button', { name: 'Сбросить пароль Илья' })).toBeNull();
 });

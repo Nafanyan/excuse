@@ -8,6 +8,6 @@ export default function RequireAuth({ children }: { children: ReactNode }) {
   const { pathname } = useLocation();
   if (loading) return <p className="muted">Загрузка…</p>;
   if (!user) return <Navigate to="/login" replace />;
-  if (mustSetPassword() && pathname !== '/set-password') return <Navigate to="/set-password" replace />;
+  if ((mustSetPassword() || user.user_metadata?.temp_password) && pathname !== '/set-password') return <Navigate to="/set-password" replace />;
   return <>{children}</>;
 }

@@ -1,8 +1,9 @@
 import { useEffect, type ReactNode } from 'react';
 import { HashRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AuthProvider, useAuth } from './auth/AuthProvider';
-import EmailLinkPage from './auth/EmailLinkPage';
+import ForgotPasswordPage from './auth/ForgotPasswordPage';
 import LoginPage from './auth/LoginPage';
+import RegisterPage from './auth/RegisterPage';
 import RequireAuth from './auth/RequireAuth';
 import SetPasswordPage from './auth/SetPasswordPage';
 import Layout from './layout/Layout';
@@ -32,8 +33,8 @@ export default function App() {
       <Router>
         <Routes>
           <Route path="/login" element={<LoginPage />} />
-          <Route path="/register" element={<EmailLinkPage key="register" mode="register" />} />
-          <Route path="/forgot" element={<EmailLinkPage key="forgot" mode="forgot" />} />
+          <Route path="/register" element={<RegisterPage />} />
+          <Route path="/forgot" element={<ForgotPasswordPage />} />
           <Route path="/set-password" element={<RequireAuth><SetPasswordPage /></RequireAuth>} />
           <Route element={<RequireAuth><Layout /></RequireAuth>}>
             <Route path="/songs" element={<SongListPage />} />
